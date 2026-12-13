@@ -1,0 +1,72 @@
+# ITS Highway AID & VSL Simulation (Nhóm Thanh Tùng)
+
+> **Đề tài:** Xây dựng hệ thống mô phỏng phát hiện sự cố giao thông bằng thuật toán California cải tiến kết hợp Học máy và tự động điều tiết tốc độ biến thiên (VSL) trên cao tốc Việt Nam bằng SUMO.
+>
+> **Học phần:** Chuyên đề Hệ thống Giao thông Thông minh (ITS — `124007`, UTH)  
+> **Nhóm thực hiện:** Nhóm **Thanh Tùng** (5 thành viên) — **Tech Lead / Nhóm trưởng:** Phan Thanh Tùng
+
+---
+
+## 1. Tổng Quan Kiến Trúc
+
+Hệ thống được thiết kế theo kiến trúc **Vertical Slicing (5 module độc lập)** gắn kết qua **Hợp đồng dữ liệu (`docs/DATA_CONTRACT.md`)** và **Python Interface chuẩn (`src/common/interfaces.py`)**, hỗ trợ 2 chế độ chạy:
+
+1. **Offline Benchmark (Chạy song song không cần SUMO):**
+   `SUMO / Mock Data` → `TV 2 (Sensor Pipeline + Noise + Ground Truth)` → `TV 3 (California Gốc/#7/#8)` & `TV 4 (Random Forest / MLP)` → `TV 5 (DR, FAR, MTTD, PI, ROC + Dashboard Replay)`.
+2. **Closed-loop TraCI Control (Đo hiệu quả điều tiết VSL):**
+   `SUMO Live (mỗi 30s)` ↔ `Detector (California #8 / ML)` ↔ `TV 4 (VSL Controller: 100 → 80 → 60 km/h)` → `TV 5 (So sánh No-VSL vs VSL)`.
+
+### Thông số tuyến cao tốc mẫu (Chuẩn cao tốc Loại A Việt Nam)
+- **Chiều dài mạng SUMO:** `6000 m` (`500 m` warm-up + **`5000 m` vùng quan trắc chính** + `500 m` thoát biên).
+- **Mặt cắt ngang:** 3 làn chính (`lane_1, lane_2, lane_3`) + 1 làn khẩn cấp (`lane_0`).
+- **Cảm biến vòng từ E1:** 11 trạm (`S00`..`S10`) đặt mỗi `500 m` → **10 cặp trạm (`P00`..`P09`)**, chu kỳ lấy mẫu `30 giây`.
+- **Hành vi thực tế Việt Nam:** So sánh nhóm lái chuẩn (`vn_standard`) và ý thức kém (`vn_bad`: xe tải chạy chậm bám làn trái gây sóng nén, xe vi phạm lấn làn khẩn cấp khi ùn tắc, chuyển làn gắt `lcPushy`).
+
+---
+
+## 2. Phân Công 5 Thành Viên (Nhóm Thanh Tùng)
+
+| Vai trò | Nhánh Git | Thư mục sở hữu | Nhiệm vụ chính |
+| :--- | :--- | :--- | :--- |
+| **Leader — Phan Thanh Tùng** | `main`, `dev` + module phụ trách | `src/common/`, `configs/`, `docs/`, CI | Quản trị Git/PR, chốt Data Contract, review code, tích hợp hệ thống & phụ trách 1 trong 5 module bên dưới |
+| **TV 1 (SUMO & Incident Gen)** | `feat/tv1-sumo-sim` | `src/tv1_simulation/` | Dựng mạng 6 km (5 km chính), profile hành vi VN, script TraCI sinh 12 kịch bản sự cố |
+| **TV 2 (Sensor Pipeline)** | `feat/tv2-sensor-pipeline` | `src/tv2_sensor_pipeline/` | Parse E1 XML → CSV 30s, chèn nhiễu cảm biến thực tế, sinh nhãn `ground_truth.csv` theo cặp trạm |
+| **TV 3 (California AID)** | `feat/tv3-california-aid` | `src/tv3_california/` | Cài đặt California Gốc, #7 (khử báo giả), #8 (chống sóng nén) + Grid Search tối ưu `(T1, T2, T3)` |
+| **TV 4 (ML + VSL Control)** | `feat/tv4-ml-vsl` | `src/tv4_ml_vsl/` | Feature Engineering + RF/MLP đối chứng; VSL Controller (`100→80→60 km/h`) qua TraCI & đo KPI |
+| **TV 5 (Eval & TMC Dashboard)** | `feat/tv5-eval-dashboard` | `src/tv5_eval_dashboard/` | Tính `DR, FAR, MTTD, PI, ROC/AUC` + dựng Streamlit TMC Dashboard (bản đồ 5 km, VSL, Replay) |
+
+> Xem chi tiết lịch họp Kick-off, tiêu chuẩn hoàn thành (DoD) từng tuần và checklist Day-1 tại [`docs/TEAM_CHARTER_AND_KICKOFF.md`](docs/TEAM_CHARTER_AND_KICKOFF.md).
+
+---
+
+## 3. Quickstart (Chạy Được Ngay Sau 3 Phút)
+
+### Bước 1: Clone repo & tạo môi trường ảo Python 3.11+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### Bước 2: Chạy toàn bộ pipeline demo (từ Mock Data → California & ML → KPI)
+```powershell
+python scripts/run_pipeline_demo.py
+```
+
+### Bước 3: Chạy bộ kiểm thử tự động (Data Contract & Unit Tests)
+```powershell
+pytest -v
+```
+
+### Bước 4: Mở Dashboard Trung tâm Điều hành (TMC)
+```powershell
+streamlit run src/tv5_eval_dashboard/app.py
+```
+
+---
+
+## 4. Tài Liệu Bắt Buộc Đọc Trước Khi Code
+
+1. [`docs/TEAM_CHARTER_AND_KICKOFF.md`](docs/TEAM_CHARTER_AND_KICKOFF.md) — Nội quy nhóm, lộ trình 4 tuần & việc làm ngày đầu.
+2. [`docs/DATA_CONTRACT.md`](docs/DATA_CONTRACT.md) — Schema 4 bảng CSV & Interface Python dùng chung.
+3. [`CONTRIBUTING.md`](CONTRIBUTING.md) — Luật nhánh Git, quy ước Commit & quy trình Pull Request.

@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "its-highway-aid-vsl"
+version = "0.1.0"
+description = "SUMO-based Highway Incident Detection (California + ML) & Variable Speed Limit (VSL) System for Vietnam Expressways — Team Thanh Tung"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    { name = "Phan Thanh Tung (Team Lead)" },
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra -q"

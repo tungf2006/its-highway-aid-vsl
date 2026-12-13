@@ -1,0 +1,18 @@
+# Core Data & Scientific Computing
+numpy>=1.26.0
+pandas>=2.2.0
+pyyaml>=6.0.1
+
+# Machine Learning (TV 4)
+scikit-learn>=1.4.0
+
+# TMC Dashboard & Visualization (TV 5)
+streamlit>=1.35.0
+plotly>=5.20.0
+
+# Testing & Quality
+pytest>=8.0.0
+
+# SUMO TraCI Bridge (TV 1 & TV 4 - requires Eclipse SUMO installed for live runs)
+traci>=1.19.0
+sumolib>=1.19.0

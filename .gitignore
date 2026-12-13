@@ -1,0 +1,32 @@
+# Python environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Large simulation artifacts (keep directory placeholders via .gitkeep)
+data/raw/*.xml
+data/raw/*.csv
+data/raw/*.sumo.log
+data/processed/*.csv
+data/outputs/*.csv
+data/outputs/*.joblib
+data/outputs/*.pkl
+!data/processed/.gitkeep
+!data/outputs/.gitkeep
+!data/raw/.gitkeep
+
+# Temporary SUMO runtime outputs
+src/tv1_simulation/sumo_files/*.xml.tmp
+*.log

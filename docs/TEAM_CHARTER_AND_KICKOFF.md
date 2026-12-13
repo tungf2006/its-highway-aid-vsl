@@ -1,0 +1,100 @@
+# Sổ Tay Leader & Kế Hoạch Kick-off — Nhóm Thanh Tùng
+
+> **Nhóm trưởng / Tech Lead:** Phan Thanh Tùng  
+> **Quy mô:** 5 thành viên (Leader + 4 thành viên)  
+> **Ngày bắt đầu triển khai:** Ngày mai (Sprint 1 — Day 1)
+
+---
+
+## 1. Checklist Leader Phan Thanh Tùng Cần Làm Ngay Tối Nay (Trước Giờ Kick-off)
+
+1. **Tạo GitHub Repository Private/Public** tên `its-highway-aid-vsl` và đẩy repo local này lên:
+   ```powershell
+   git remote add origin https://github.com/<username>/its-highway-aid-vsl.git
+   git push -u origin main
+   git push -u origin dev
+   git push -u origin feat/tv1-sumo-sim feat/tv2-sensor-pipeline feat/tv3-california-aid feat/tv4-ml-vsl feat/tv5-eval-dashboard
+   ```
+2. **Bật Branch Protection trên GitHub** (`Settings → Branches → Add branch protection rule`):
+   - Khóa nhánh `main`: bật *Require a pull request before merging* + *Require status checks to pass (`verify-contracts`)*.
+   - Khóa nhánh `dev`: bật *Require a pull request before merging* (Leader review mới được merge).
+3. **Mời 4 thành viên vào Repo** với quyền `Write` và chốt tên từng người vào 5 vai trò TV 1 → TV 5 (Leader Phan Thanh Tùng nên giữ vai **TV 4 — ML + VSL** hoặc **TV 3 / TV 5** để kiểm soát điểm tích hợp Closed-loop TraCI & báo cáo cuối kỳ dễ nhất).
+4. **Tạo 5 GitHub Issues cho Tuần 1** (dùng mẫu `.github/ISSUE_TEMPLATE/task.md` đã dựng sẵn) để gán rõ deadline.
+
+---
+
+## 2. Agenda Họp Kick-off Sáng Mai (30 Phút Gọn Gàng, Ra Việc Ngay)
+
+| Thời lượng | Nội dung | Đầu ra bắt buộc sau cuộc họp |
+| :---: | :--- | :--- |
+| **00–05 phút** | Leader giới thiệu đề tài, mục tiêu sản phẩm cuối (Demo Dashboard + Báo cáo so sánh 2 hành vi VN & No-VSL vs VSL) | Cả nhóm hiểu rõ bức tranh lớn |
+| **05–15 phút** | Chốt phân công 5 người vào 5 module (`TV1..TV5`) & giải thích **Data Contract** (`docs/DATA_CONTRACT.md`) | Mỗi người nhận 1 nhánh `feat/tvX-*` & 1 thư mục riêng |
+| **15–22 phút** | Demo trực tiếp trên máy Leader: chạy `scripts/run_pipeline_demo.py`, `pytest -v` và Dashboard Streamlit | Cả nhóm thấy khung code đã chạy thông mạch 100% |
+| **22–30 phút** | Cài môi trường `.venv` tại chỗ cho 4 bạn, kiểm tra `git checkout feat/tvX-*` và chốt lịch Stand-up 10 phút vào thứ 4 & Chủ nhật | **100% thành viên chạy được `pytest` PASS ngay trong ngày đầu** |
+
+---
+
+## 3. Phân Công Chi Tiết, Ma Trận RACI & Tiêu Chuẩn Hoàn Thành (DoD)
+
+| Module | Phụ trách (Điền tên) | Đầu vào | Đầu ra bắt buộc (Deliverables) | Mục báo cáo / Slide đảm nhận |
+| :--- | :--- | :--- | :--- | :--- |
+| **TV 1** | *(Điền tên)* | `highway_config.yaml` | Mạng SUMO 6 km (5 km chính, 3+1 làn), 2 profile hành vi VN, 12 kịch bản chạy ổn định + metadata sự cố | Chương Cơ sở mô phỏng SUMO & đặc trưng cao tốc VN |
+| **TV 2** | *(Điền tên)* | E1 XML từ TV 1 | `parser.py`, `noise_injector.py` (3 mức nhiễu), `ground_truth.py` → xuất `sensor_data.csv` & `ground_truth.csv` chuẩn Schema | Chương Thu thập dữ liệu cảm biến vòng từ & xử lý nhiễu |
+| **TV 3** | *(Điền tên)* | `sensor_data.csv` | California Gốc, #7, #8 kế thừa `BaseIncidentDetector` + Grid Search tối ưu `(T1, T2, T3)` → `predictions_cal_*.csv` | Chương Thuật toán AID họ California & chống sóng nén |
+| **TV 4** | *(Gợi ý: Leader Phan Thanh Tùng hoặc TV phụ trách)* | `sensor_data.csv` + SUMO TraCI | ML Benchmark (`RF`, `MLP`) → `predictions_rf/mlp.csv` + VSL Controller (`100→80→60 km/h`) → `vsl_comparison.csv` | Chương Học máy đối chứng & Điều khiển tốc độ biến thiên VSL |
+| **TV 5** | *(Điền tên)* | `ground_truth.csv`, `predictions_*.csv`, `vsl_comparison.csv` | Bộ tính `DR, FAR, MTTD, PI, ROC/AUC` + Dashboard Streamlit TMC hoàn chỉnh (bản đồ 5 km, VSL, Replay) | Chương Đánh giá thực nghiệm, phân tích kết quả & Demo TMC |
+
+### Ma trận RACI (Ai làm — Ai chịu trách nhiệm cuối)
+- **R (Responsible — Làm trực tiếp):** TV phụ trách đúng thư mục `src/tvX_*/`.
+- **A (Accountable — Duyệt PR & giữ chuẩn):** Leader **Phan Thanh Tùng** (duyệt mọi PR vào `dev`/`main`, kiểm soát `src/common/`).
+- **C (Consulted — Phối hợp biên):**
+  - TV 1 ↔ TV 2: định dạng file XML E1 & JSON metadata sự cố.
+  - TV 1 ↔ TV 4: hàm chạy Closed-loop TraCI & `lane.setMaxSpeed()`.
+  - TV 3/TV 4 ↔ TV 5: cột `score` chuẩn hóa `[0, 1]` để vẽ ROC mượt.
+
+---
+
+## 4. Lộ Trình 4 Tuần (Sprint Plan)
+
+- **Tuần 1 (Khởi động & Chạy thông mạch Mock):**
+  - Day 1: Cả 5 người setup `.venv`, chạy `pytest` xanh, mở PR đầu tiên (test flow Git).
+  - TV 1 cài SUMO + dựng xong mạng 6 km chạy được xe cơ bản.
+  - TV 2 hoàn thiện `noise_injector.py` & `ground_truth.py` chạy test trên XML mẫu.
+  - TV 3 hoàn thiện tinh chỉnh California Gốc/#7/#8 + Grid Search chạy trên Mock Data.
+  - TV 4 hoàn thiện Feature Engineering + train RF/MLP trên Mock Data.
+  - TV 5 hoàn thiện biểu đồ ROC + khung bản đồ 5 km trên Dashboard.
+  - **Cổng kiểm soát (Gate 1 — Cuối Tuần 1):** Merge vòng 1 vào `dev`, CI xanh 100%.
+
+- **Tuần 2 (Dữ liệu SUMO thật & Benchmark AID):**
+  - TV 1 chạy đủ 12 kịch bản thật (2 hành vi × 3 lưu lượng × 2 loại sự cố) bàn giao cho TV 2.
+  - TV 2 xuất bộ dữ liệu thật `sensor_data.csv` & `ground_truth.csv` (v1.0).
+  - TV 3 chạy Grid Search tối ưu California trên tập Train và đánh giá trên tập Test.
+  - TV 4 train RF & MLP trên cùng tập Train/Test với TV 3 (tách theo `scenario_id` chống data leakage).
+  - **Cổng kiểm soát (Gate 2 — Cuối Tuần 2):** Có bảng so sánh DR/FAR/MTTD/PI thật giữa 5 mô hình (`cal_orig, cal_7, cal_8, rf, mlp`).
+
+- **Tuần 3 (Tích hợp Closed-loop VSL & Hoàn thiện TMC Dashboard):**
+  - TV 4 + TV 1 ghép `California #8` / `RF` vào vòng lặp TraCI kích hoạt VSL (`100 → 80 → 60 km/h`), chạy cặp `No-VSL` vs `VSL` cùng seed → xuất `vsl_comparison.csv`.
+  - TV 5 nạp toàn bộ dữ liệu thật vào Streamlit Dashboard TMC, hoàn thiện chế độ Replay + bảng so sánh hiệu quả VSL.
+  - **Cổng kiểm soát (Gate 3 — Cuối Tuần 3):** Đóng băng tính năng (Code Freeze), merge vào `main`.
+
+- **Tuần 4 (Báo cáo, Slide & Diễn tập Bảo vệ):**
+  - Xuất toàn bộ hình vẽ chất lượng cao từ TV 5 đưa vào báo cáo Word (`tieu-luan-vn`).
+  - Mỗi thành viên viết phần báo cáo & 3–4 slide cho đúng module mình code.
+  - Diễn tập demo 15 phút + luyện hỏi đáp phản biện (câu hỏi khó về sóng nén, data leakage, xe máy/làn khẩn cấp VN).
+
+---
+
+## 5. Mẫu Tin Nhắn Giao Việc Gửi Group Chat Ngay Hôm Nay (Copy & Dán)
+
+> Chào team **Thanh Tùng**,
+>
+> Mình (Tùng) đã khởi tạo xong toàn bộ khung dự án chuẩn chỉnh cho đồ án ITS (`its-highway-aid-vsl`) gồm cấu trúc 5 module độc lập, bộ dữ liệu giả lập chạy được ngay (không cần chờ SUMO), bộ kiểm thử tự động CI và Dashboard khung.
+>
+> **Link repo:** `<dán-link-GitHub>`
+>
+> **Nhiệm vụ chuẩn bị trước buổi Kick-off ngày mai (15 phút):**
+> 1. Cài Python 3.11+ và Git (riêng TV 1 cài thêm Eclipse SUMO).
+> 2. Clone repo, chạy lệnh cài `.venv` theo mục Quickstart trong `README.md` và chạy thử `pytest -v`.
+> 3. Đọc trước `docs/DATA_CONTRACT.md` và `CONTRIBUTING.md` (mỗi bạn chỉ code trên nhánh `feat/tvX-*` và thư mục `src/tvX_*/` của mình, tuyệt đối không đẩy trực tiếp lên `main`).
+>
+> Sáng mai lúc `<giờ>` nhóm họp Kick-off 30 phút chốt vai trò TV1–TV5, giao Issue Tuần 1 và bắt đầu chạy Sprint 1 luôn nhé!

@@ -1,0 +1,81 @@
+# Single Source of Truth — ITS Highway AID & VSL (Nhóm Thanh Tùng)
+project:
+  name: "ITS Highway AID & VSL (Vietnam Expressway)"
+  team: "Thanh Tung"
+  leader: "Phan Thanh Tung"
+
+highway:
+  # 500 m warm-up + 5000 m study corridor + 500 m exit buffer = 6000 m total
+  total_length_m: 6000
+  warmup_length_m: 500
+  study_length_m: 5000
+  exit_length_m: 500
+  num_main_lanes: 3       # lane_1 (outer), lane_2 (middle), lane_3 (left/passing)
+  has_emergency_lane: true # lane_0 (shoulder)
+  speed_limit_kmh: 100.0
+  min_speed_kmh: 60.0
+
+sensors:
+  type: "E1_induction_loop"
+  spacing_m: 500
+  start_m: 500
+  end_m: 5500
+  num_stations: 11        # S00 .. S10 -> 10 consecutive pairs P00 .. P09
+  sampling_interval_s: 30
+
+simulation:
+  duration_s: 3600        # 60 minutes per scenario
+  step_length_s: 1.0
+  warmup_discard_s: 300   # Discard first 5 minutes from evaluation if needed
+  random_seed: 42
+  demand_levels_vph:
+    low: 1800
+    medium: 3600
+    high: 5200
+  behaviors:
+    vn_standard:
+      truck_left_lane_ratio: 0.0
+      emergency_violator_ratio: 0.0
+      lc_pushy: 0.1
+      sigma: 0.3
+    vn_bad:
+      truck_left_lane_ratio: 0.12      # Slow trucks hogging left lane -> compression waves
+      emergency_violator_ratio: 0.08   # Violators sneaking into shoulder during congestion
+      lc_pushy: 0.85                   # Aggressive lane-changing
+      sigma: 0.6
+
+california:
+  # Default baseline thresholds (TV 3 optimizes via Grid Search on training scenarios)
+  original:
+    T1: 8.0   # OCCDF = OCC_up - OCC_down (%)
+    T2: 0.30  # OCCRDF = (OCC_up - OCC_down) / OCC_up
+    T3: 0.15  # DOCCTD = (OCC_down(t-2) - OCC_down(t)) / OCC_down(t-2)
+  algo7:
+    T1: 8.0   # OCCDF (%)
+    T2: 0.30  # OCCRDF
+    T3: 20.0  # Max downstream occupancy (%) to suppress recurrent bottleneck false alarms
+    persistence_steps: 2
+  algo8:
+    T1: 10.0  # OCCDF (%)
+    T2: 0.30  # OCCRDF
+    T3: 25.0  # Downstream occupancy limit (%)
+    T4: 0.25  # Compression wave drop threshold at downstream station
+    T5: 15.0  # Minimum downstream occupancy to trigger wave check
+    suppression_steps: 10  # 10 * 30s = 5 minutes compression-wave suppression window
+
+vsl:
+  # Upstream speed harmonization cascade (km/h) when incident confirmed at pair P_k
+  normal_speed_kmh: 100.0
+  upstream_1_speed_kmh: 60.0   # 1 segment (500 m) upstream of incident
+  upstream_2_speed_kmh: 80.0   # 2 segments (1000 m) upstream of incident
+  upstream_3_speed_kmh: 80.0   # 3 segments (1500 m) upstream of incident
+  max_step_change_kmh: 20.0    # Safety limit: never drop > 20 km/h per control step
+  min_hold_steps: 2            # Hysteresis: hold VSL state at least 60s before restoring
+  hard_braking_decel_ms2: -4.5 # Deceleration threshold counted as hard-braking event
+
+evaluation:
+  # PI = ((100 - DR)/100)^n * (FAR)^p * (MTTD)^q (lower is better)
+  pi_weights:
+    n: 1.0
+    p: 1.0
+    q: 1.0
