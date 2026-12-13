@@ -68,5 +68,6 @@ streamlit run src/tv5_eval_dashboard/app.py
 ## 4. Tài Liệu Bắt Buộc Đọc Trước Khi Code
 
 1. [`docs/TEAM_CHARTER_AND_KICKOFF.md`](docs/TEAM_CHARTER_AND_KICKOFF.md) — Nội quy nhóm, lộ trình 4 tuần & việc làm ngày đầu.
-2. [`docs/DATA_CONTRACT.md`](docs/DATA_CONTRACT.md) — Schema 4 bảng CSV & Interface Python dùng chung.
-3. [`CONTRIBUTING.md`](CONTRIBUTING.md) — Luật nhánh Git, quy ước Commit & quy trình Pull Request.
+2. [`docs/ARCHITECTURE_DESIGN.md`](docs/ARCHITECTURE_DESIGN.md) — Thiết kế hệ thống & bộ 6 sơ đồ (Architecture, ERD, Class, Sequence, State Machine, Use Case + file `.drawio`).
+3. [`docs/DATA_CONTRACT.md`](docs/DATA_CONTRACT.md) — Schema 4 bảng CSV & Interface Python dùng chung.
+4. [`CONTRIBUTING.md`](CONTRIBUTING.md) — Luật nhánh Git, quy ước Commit & quy trình Pull Request.

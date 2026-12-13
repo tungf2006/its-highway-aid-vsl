@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="26.0.0">
+  <diagram id="d1" name="05 - State Machine (Cal #8 &amp; VSL)">
+    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1460" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" value="SƠ ĐỒ MÁY TRẠNG THÁI (STATE MACHINE DIAGRAM)&#xa;Phần A: California #8 (Chống sóng nén 5 phút)  |  Phần B: VSL Safety Step-Limit &amp; Hysteresis" style="rounded=1;fillColor=#0f172a;strokeColor=#0f172a;fontColor=#f8fafc;fontSize=15;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1380" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="3" value="PHẦN A — MÁY TRẠNG THÁI THUẬT TOÁN CALIFORNIA #8 (Cho từng cặp trạm P_k mỗi 30 giây)" style="swimlane;startSize=32;rounded=1;fillColor=#f8fafc;strokeColor=#0284c7;fontColor=#0c4a6e;fontSize=13;fontStyle=1;pointerEvents=0;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="100" width="1380" height="380" as="geometry" />
+        </mxCell>
+        <mxCell id="4" value="" style="ellipse;fillColor=#0f172a;strokeColor=#0f172a;" vertex="1" parent="3">
+          <mxGeometry x="40" y="175" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="5" value="State 0: NORMAL&#xa;(Bình thường)&#xa;alarm_state = 0&#xa;pred_incident = 0" style="rounded=1;arcSize=20;fillColor=#ecfdf5;strokeColor=#059669;strokeWidth=2.2;fontColor=#064e3b;fontSize=12;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="3">
+          <mxGeometry x="160" y="140" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="6" value="WAVE SUPPRESSED&#xa;(Chặn báo giả sóng nén)&#xa;timer = 10 bước (5 phút)&#xa;Giữ pred_incident = 0" style="rounded=1;arcSize=20;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=2.2;fontColor=#78350f;fontSize=11;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="3">
+          <mxGeometry x="160" y="280" width="220" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="7" value="State 1: TENTATIVE&#xa;(Cảnh báo sơ bộ)&#xa;alarm_state = 1&#xa;Chờ kiểm chứng persistence" style="rounded=1;arcSize=20;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2.2;fontColor=#7c2d12;fontSize=12;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="3">
+          <mxGeometry x="600" y="140" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="8" value="State 2: CONFIRMED&#xa;(Xác nhận sự cố)&#xa;alarm_state = 2 | pred = 1&#xa;→ Kích hoạt VSL thượng lưu" style="rounded=1;arcSize=20;fillColor=#fef2f2;strokeColor=#dc2626;strokeWidth=2.4;fontColor=#7f1d1d;fontSize=12;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="3">
+          <mxGeometry x="1060" y="140" width="250" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="9" value="reset()" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="3" source="4" target="5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="10" value="Sóng nén (OCC_down&gt;=T5 &amp; |DOCCTD|&gt;=T4)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="3" source="5" target="6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="11" value="timer == 0" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748b;strokeWidth=1.6;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="3" source="6" target="5">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="80" y="321" />
+              <mxPoint x="80" y="215" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="12" value="OCCDF&gt;=T1 &amp; OCCRDF&gt;=T2 &amp; OCC_down&lt;=T3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="3" source="5" target="7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="13" value="Tắt điều kiện (khử spike)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748b;strokeWidth=1.6;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="3" source="7" target="5">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="720" y="85" />
+              <mxPoint x="270" y="85" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="14" value="Bước 30s kế tiếp vẫn thỏa" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="3" source="7" target="8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="15" value="Giải phóng hiện trường (OCCRDF &lt; T2)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748b;strokeWidth=1.6;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="3" source="8" target="5">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1185" y="320" />
+              <mxPoint x="500" y="320" />
+              <mxPoint x="500" y="225" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="16" value="PHẦN B — MÁY TRẠNG THÁI BIỂN BÁO VSL TẠI MỖI TRẠM THƯỢNG LƯU (Giới hạn bước -20 km/h &amp; Hysteresis 60s)" style="swimlane;startSize=32;rounded=1;fillColor=#faf5ff;strokeColor=#7e22ce;fontColor=#581c87;fontSize=13;fontStyle=1;pointerEvents=0;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="510" width="1380" height="310" as="geometry" />
+        </mxCell>
+        <mxCell id="17" value="" style="ellipse;fillColor=#0f172a;strokeColor=#0f172a;" vertex="1" parent="16">
+          <mxGeometry x="45" y="146" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="18" value="100 km/h&#xa;Trạng thái bình thường&#xa;(Biển báo viền xanh)" style="rounded=1;arcSize=20;fillColor=#ecfdf5;strokeColor=#16a34a;strokeWidth=2.4;fontColor=#14532d;fontSize=13;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="16">
+          <mxGeometry x="170" y="110" width="230" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="19" value="80 km/h&#xa;Vùng đệm (1000–1500 m)&#xa;hoặc bước hạ trung gian" style="rounded=1;arcSize=20;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=2.4;fontColor=#78350f;fontSize=13;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="16">
+          <mxGeometry x="580" y="110" width="250" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="20" value="60 km/h&#xa;Sát nút cổ chai (500 m)&#xa;Giảm tốc chống phanh gấp" style="rounded=1;arcSize=20;fillColor=#fef2f2;strokeColor=#dc2626;strokeWidth=2.4;fontColor=#7f1d1d;fontSize=13;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="16">
+          <mxGeometry x="1020" y="110" width="250" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="21" value="Khởi tạo" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="16" source="17" target="18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="22" value="Target &lt;= 80 [-20 km/h, hold=2]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="16" source="18" target="19">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="490" y="130" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="23" value="Target == 60 [-20 km/h, hold=2]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="16" source="19" target="20">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="925" y="130" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="24" value="Hết sự cố &amp; hold_timer==0 [+20]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748b;strokeWidth=1.6;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="16" source="20" target="19">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1145" y="250" />
+              <mxPoint x="705" y="250" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="25" value="Hết sự cố &amp; hold_timer==0 [+20]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748b;strokeWidth=1.6;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="16" source="19" target="18">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="705" y="270" />
+              <mxPoint x="285" y="270" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

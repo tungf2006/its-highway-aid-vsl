@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="26.0.0">
+  <diagram id="d1" name="06 - UML Use Case Diagram (ITS &amp; TMC)">
+    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1360" pageHeight="840" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" value="SƠ ĐỒ CA SỬ DỤNG (UML USE CASE DIAGRAM — HỆ THỐNG ITS &amp; TRUNG TÂM ĐIỀU HÀNH TMC)" style="rounded=1;fillColor=#0f172a;strokeColor=#0f172a;fontColor=#f8fafc;fontSize=15;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1280" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="3" value="Kỹ sư Mô phỏng ITS&#xa;(TV 1 – TV 4)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=2;fontColor=#0f172a;fontSize=12;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="1">
+          <mxGeometry x="65" y="320" width="60" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="4" value="Điều hành viên TMC&#xa;(TV 5 / Ban giám khảo)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;fontColor=#0f172a;fontSize=12;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="1">
+          <mxGeometry x="1225" y="370" width="60" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="5" value="Hệ Thống Mô Phỏng Phát Hiện Sự Cố (California + ML) &amp; Điều Tiết VSL Cao Tốc Việt Nam" style="swimlane;startSize=34;rounded=1;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;fontColor=#0f172a;fontSize=13;fontStyle=1;pointerEvents=0;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="1">
+          <mxGeometry x="230" y="100" width="900" height="700" as="geometry" />
+        </mxCell>
+        <mxCell id="6" value="UC-01: Cấu hình mạng cao tốc&#xa;5 km &amp; hành vi VN (TV 1)" style="ellipse;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.8;fontColor=#0c4a6e;fontSize=11;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="5">
+          <mxGeometry x="40" y="60" width="240" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="7" value="UC-02: Sinh kịch bản sự cố&#xa;1 làn / 2 làn qua TraCI (TV 1)" style="ellipse;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.8;fontColor=#0c4a6e;fontSize=11;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="5">
+          <mxGeometry x="40" y="175" width="240" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="8" value="UC-03: Parse E1 XML, chèn nhiễu&#xa;&amp; gán nhãn Ground-Truth (TV 2)" style="ellipse;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.8;fontColor=#0c4a6e;fontSize=11;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="5">
+          <mxGeometry x="40" y="295" width="240" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="9" value="UC-04: Tối ưu ngưỡng California&#xa;Gốc/#7/#8 bằng Grid Search (TV 3)" style="ellipse;fillColor=#dcfce7;strokeColor=#16a34a;strokeWidth=1.8;fontColor=#14532d;fontSize=11;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="5">
+          <mxGeometry x="40" y="420" width="240" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="10" value="UC-05: Huấn luyện &amp; đối chứng&#xa;Học máy RF / MLP (TV 4)" style="ellipse;fillColor=#f3e8ff;strokeColor=#7e22ce;strokeWidth=1.8;fontColor=#3b0764;fontSize=11;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="5">
+          <mxGeometry x="40" y="545" width="240" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="11" value="UC-06: Điều khiển Closed-loop VSL&#xa;100 → 80 → 60 km/h (TV 4)" style="ellipse;fillColor=#f3e8ff;strokeColor=#7e22ce;strokeWidth=1.8;fontColor=#3b0764;fontSize=11;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="5">
+          <mxGeometry x="350" y="480" width="250" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="12" value="UC-07: Giám sát bản đồ 5 km&#xa;&amp; biển báo VSL Replay (TV 5)" style="ellipse;fillColor=#ffedd5;strokeColor=#ea580c;strokeWidth=1.8;fontColor=#7c2d12;fontSize=11;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="5">
+          <mxGeometry x="610" y="145" width="250" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="13" value="UC-08: Đối chứng KPI AID&#xa;DR, FAR, MTTD, PI, ROC (TV 5)" style="ellipse;fillColor=#ffedd5;strokeColor=#ea580c;strokeWidth=1.8;fontColor=#7c2d12;fontSize=11;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="5">
+          <mxGeometry x="610" y="295" width="250" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="14" value="UC-09: Đánh giá hiệu quả VSL&#xa;Delay, Queue, Phanh gấp (TV 5)" style="ellipse;fillColor=#ffedd5;strokeColor=#ea580c;strokeWidth=1.8;fontColor=#7c2d12;fontSize=11;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="5">
+          <mxGeometry x="610" y="445" width="250" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="15" value="" style="endArrow=none;strokeColor=#334155;strokeWidth=1.6;rounded=1;" edge="1" parent="1" source="3" target="6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="16" value="" style="endArrow=none;strokeColor=#334155;strokeWidth=1.6;rounded=1;" edge="1" parent="1" source="3" target="7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="17" value="" style="endArrow=none;strokeColor=#334155;strokeWidth=1.6;rounded=1;" edge="1" parent="1" source="3" target="8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="18" value="" style="endArrow=none;strokeColor=#334155;strokeWidth=1.6;rounded=1;" edge="1" parent="1" source="3" target="9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="19" value="" style="endArrow=none;strokeColor=#334155;strokeWidth=1.6;rounded=1;" edge="1" parent="1" source="3" target="10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="20" value="" style="endArrow=none;strokeColor=#334155;strokeWidth=1.6;rounded=1;" edge="1" parent="1" source="4" target="12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="21" value="" style="endArrow=none;strokeColor=#334155;strokeWidth=1.6;rounded=1;" edge="1" parent="1" source="4" target="13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="22" value="" style="endArrow=none;strokeColor=#334155;strokeWidth=1.6;rounded=1;" edge="1" parent="1" source="4" target="14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="23" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;endFill=0;dashed=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Inter;fontSize=10;fontColor=#334155;labelBackgroundColor=#f8fafc;html=1;" edge="1" parent="5" source="7" target="6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="24" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;endFill=0;dashed=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Inter;fontSize=10;fontColor=#334155;labelBackgroundColor=#f8fafc;html=1;" edge="1" parent="5" source="8" target="7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="25" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;endFill=0;dashed=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Inter;fontSize=10;fontColor=#334155;labelBackgroundColor=#f8fafc;html=1;" edge="1" parent="5" source="9" target="8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="26" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;endFill=0;dashed=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Inter;fontSize=10;fontColor=#334155;labelBackgroundColor=#f8fafc;html=1;" edge="1" parent="5" source="10" target="8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="27" value="&lt;&lt;extend&gt;&gt;" style="endArrow=open;endFill=0;dashed=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Inter;fontSize=10;fontColor=#334155;labelBackgroundColor=#f8fafc;html=1;" edge="1" parent="5" source="11" target="9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="28" value="&lt;&lt;extend&gt;&gt;" style="endArrow=open;endFill=0;dashed=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Inter;fontSize=10;fontColor=#334155;labelBackgroundColor=#f8fafc;html=1;" edge="1" parent="5" source="11" target="10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="29" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;endFill=0;dashed=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Inter;fontSize=10;fontColor=#334155;labelBackgroundColor=#f8fafc;html=1;" edge="1" parent="5" source="12" target="13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="30" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;endFill=0;dashed=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Inter;fontSize=10;fontColor=#334155;labelBackgroundColor=#f8fafc;html=1;" edge="1" parent="5" source="13" target="14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
