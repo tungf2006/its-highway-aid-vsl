@@ -164,7 +164,7 @@ with tab1:
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Trạng thái sự cố thật", ", ".join(active_gt_pairs) if active_gt_pairs else "Bình thường")
     c2.metric(f"Cảnh báo ({selected_model})", ", ".join(active_pred_pairs) if active_pred_pairs else "Không")
-    c3.metric("Occupancy cao nhất", f"{max_occ:.1f}%", delta=f"Min Speed: {min_spd:.1f} km/h")
+    c3.metric("Occupancy cao nhất", f"{max_occ:.1f}%", delta=f"Min Speed: {min_spd:.1f} km/h", delta_color="off")
     c4.metric("Lấn làn khẩn cấp (VN)", f"{emg_viol:.0f} xe/h")
 
     # Corridor Occupancy & Speed Longitudinal Chart
@@ -267,16 +267,19 @@ with tab3:
             "Tổng tổn thất thời gian (xe·giờ)",
             f"{kpi['delay_with_vsl_veh_hr']} (VSL)",
             delta=f"-{kpi['delay_reduction_pct']}% so với No-VSL ({kpi['delay_no_vsl_veh_hr']})",
+            delta_color="inverse",
         )
         k2.metric(
             "Số lượt phanh gấp (≤ -4.5 m/s²)",
             f"{kpi['hard_braking_with_vsl']} (VSL)",
             delta=f"-{kpi['hard_braking_reduction_pct']}% so với No-VSL ({kpi['hard_braking_no_vsl']})",
+            delta_color="inverse",
         )
         k3.metric(
             "Chiều dài hàng chờ cực đại (m)",
             f"{kpi['max_queue_with_vsl_m']} m (VSL)",
             delta=f"-{kpi['max_queue_reduction_pct']}% so với No-VSL ({kpi['max_queue_no_vsl_m']} m)",
+            delta_color="inverse",
         )
 
         agg = (
