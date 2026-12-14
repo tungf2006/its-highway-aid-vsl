@@ -40,6 +40,7 @@ class MLIncidentDetector(BaseIncidentDetector):
         threshold: float = 0.5,
         persistence_steps: int = 2,
         random_state: int = 42,
+        balance_classes: bool = True,
     ) -> None:
         if model_type not in VALID_MODEL_TYPES:
             raise ValueError(
@@ -56,6 +57,7 @@ class MLIncidentDetector(BaseIncidentDetector):
         self.threshold: float = float(threshold)
         self.persistence_steps: int = int(persistence_steps)
         self.random_state: int = int(random_state)
+        self.balance_classes: bool = bool(balance_classes)
 
         self._model: RandomForestClassifier | Pipeline | None = None
         self._is_fitted: bool = False
@@ -114,6 +116,19 @@ class MLIncidentDetector(BaseIncidentDetector):
 
         X = merged[FEATURE_COLUMNS].to_numpy(dtype=float)
         y = merged["is_incident"].to_numpy(dtype=int)
+
+        if self.model_type == "mlp" and self.balance_classes:
+            pos_idx = np.flatnonzero(y == 1)
+            neg_idx = np.flatnonzero(y == 0)
+            if len(pos_idx) > 0 and len(neg_idx) > 0 and len(pos_idx) < 0.25 * len(neg_idx):
+                target_pos = max(len(pos_idx), len(neg_idx) // 3)
+                n_extra = target_pos - len(pos_idx)
+                rng = np.random.default_rng(self.random_state)
+                extra_idx = rng.choice(pos_idx, size=n_extra, replace=True)
+                all_idx = np.concatenate([np.arange(len(y)), extra_idx])
+                rng.shuffle(all_idx)
+                X = X[all_idx]
+                y = y[all_idx]
 
         estimator = self._build_estimator()
         estimator.fit(X, y)
@@ -215,6 +230,7 @@ class MLIncidentDetector(BaseIncidentDetector):
             "threshold": self.threshold,
             "persistence_steps": self.persistence_steps,
             "random_state": self.random_state,
+            "balance_classes": self.balance_classes,
             "estimator": self._model,
         }
         joblib.dump(bundle, out)
@@ -229,6 +245,7 @@ class MLIncidentDetector(BaseIncidentDetector):
             threshold=bundle["threshold"],
             persistence_steps=bundle["persistence_steps"],
             random_state=bundle["random_state"],
+            balance_classes=bundle.get("balance_classes", True),
         )
         detector._model = bundle["estimator"]
         detector._is_fitted = True

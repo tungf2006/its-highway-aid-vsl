@@ -15,14 +15,29 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Large simulation artifacts (keep directory placeholders via .gitkeep)
+# Large simulation artifacts, videos & model weights (keep directory placeholders via .gitkeep)
 data/raw/*.xml
 data/raw/*.csv
 data/raw/*.sumo.log
+data/raw/**/*.xml
+data/raw/**/*.csv
+data/raw/**/*.json
 data/processed/*.csv
+data/processed/**/*.csv
 data/outputs/*.csv
+data/outputs/*.json
 data/outputs/*.joblib
 data/outputs/*.pkl
+data/outputs/**/*.csv
+data/outputs/**/*.json
+data/outputs/**/*.joblib
+data/outputs/**/*.pkl
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.pt
+*.onnx
 !data/processed/.gitkeep
 !data/outputs/.gitkeep
 !data/raw/.gitkeep

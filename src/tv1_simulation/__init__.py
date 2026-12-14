@@ -8,6 +8,7 @@ from src.tv1_simulation.incident_generator import (
 from src.tv1_simulation.network_builder import (
     SUMO_FILES_DIR,
     build_sumo_xml_files,
+    compile_sumo_network,
     station_to_vsl_edge,
 )
 
@@ -15,6 +16,7 @@ __all__ = [
     "IncidentEvent",
     "SUMO_FILES_DIR",
     "build_sumo_xml_files",
+    "compile_sumo_network",
     "position_to_edge_offset",
     "run_sumo_incident_scenario",
     "station_to_vsl_edge",

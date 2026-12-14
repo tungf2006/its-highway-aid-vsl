@@ -154,13 +154,17 @@ def test_california_zero_occ_spike_rejection_and_wave_suppression() -> None:
     assert cleared["alarm_state"] == 0
     assert cleared["pred_incident"] == 0
 
-    # Sharp downstream occupancy drop wave trigger (OCC_down(t-2) >= T5 & DOCCTD >= T4)
-    cal_8_drop = California8Detector(suppression_steps=2, persistence_steps=2)
-    cal_8_drop.detect_step(30, _pair_snapshot(25.0, 25.0))
-    cal_8_drop.detect_step(60, _pair_snapshot(25.0, 25.0))
-    drop_suppressed = _p00(cal_8_drop.detect_step(90, _pair_snapshot(36.0, 12.0)))
-    assert drop_suppressed["alarm_state"] == 0
-    assert drop_suppressed["pred_incident"] == 0
+    # Medium-density real incident (OCC_down drops 25 -> 12 while OCC_up surges to 36)
+    # MUST NOT be falsely suppressed as a compression wave; transitions 0 -> 1 -> 2.
+    cal_8_real = California8Detector(suppression_steps=4, persistence_steps=2)
+    cal_8_real.detect_step(30, _pair_snapshot(25.0, 25.0))
+    cal_8_real.detect_step(60, _pair_snapshot(25.0, 25.0))
+    real_t1 = _p00(cal_8_real.detect_step(90, _pair_snapshot(36.0, 12.0)))
+    assert real_t1["alarm_state"] == 1
+    assert real_t1["pred_incident"] == 0
+    real_t2 = _p00(cal_8_real.detect_step(120, _pair_snapshot(38.0, 10.0)))
+    assert real_t2["alarm_state"] == 2
+    assert real_t2["pred_incident"] == 1
 
     # 5. reset() cleanly wipes internal history, states, and suppression timers
     cal_8.detect_step(330, _pair_snapshot(12.0, 35.0))  # activate suppression timer

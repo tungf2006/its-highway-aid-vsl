@@ -3,8 +3,9 @@ numpy>=1.26.0
 pandas>=2.2.0
 pyyaml>=6.0.1
 
-# Machine Learning (TV 4)
+# Machine Learning & Persistence (TV 4)
 scikit-learn>=1.4.0
+joblib>=1.3.0
 
 # TMC Dashboard & Visualization (TV 5)
 streamlit>=1.68.0

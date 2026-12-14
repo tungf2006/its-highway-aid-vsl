@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from src.common.config import load_config
+from src.common.config import SAMPLING_INTERVAL_S, load_config
 
 VALID_INCIDENT_EVENT_TYPES: frozenset[str] = frozenset(
     {"breakdown_1lane", "accident_2lanes"}
@@ -117,29 +117,50 @@ def _load_traci(traci_module: Any | None) -> Any:
 
 def run_sumo_incident_scenario(
     sumocfg_path: Path | str,
-    event: IncidentEvent,
+    event: IncidentEvent | None = None,
     use_gui: bool = False,
     metadata_out: Path | str | None = None,
     traci_module: Any | None = None,
+    scenario_id: str | None = None,
+    output_prefix: str | None = None,
 ) -> Path:
-    """Run a SUMO scenario via TraCI, injecting stopped obstacle vehicles during [start_t, end_t]."""
-    if not isinstance(event, IncidentEvent):
-        raise ValueError(f"event must be an IncidentEvent, got {type(event).__name__}.")
+    """Run a SUMO scenario via TraCI, optionally injecting stopped obstacle vehicles during [start_t, end_t]."""
+    if event is not None and not isinstance(event, IncidentEvent):
+        raise ValueError(f"event must be an IncidentEvent or None, got {type(event).__name__}.")
+
+    if event is not None:
+        resolved_scenario_id = event.scenario_id
+        edge_id: str | None
+        local_pos: float | None
+        edge_id, local_pos = position_to_edge_offset(event.position_m)
+    else:
+        if not isinstance(scenario_id, str) or not scenario_id.strip():
+            raise ValueError("scenario_id must be a non-empty string when event is None.")
+        resolved_scenario_id = scenario_id.strip()
+        edge_id = None
+        local_pos = None
 
     cfg_path = Path(sumocfg_path)
-    edge_id, local_pos = position_to_edge_offset(event.position_m)
     sim_cfg = load_config()["simulation"]
     duration_s = int(sim_cfg["duration_s"])
-    total_steps = max(duration_s, event.end_t + 1)
+    if event is not None and event.end_t > duration_s:
+        rem = event.end_t % SAMPLING_INTERVAL_S
+        total_steps = event.end_t if rem == 0 else event.end_t + (SAMPLING_INTERVAL_S - rem)
+    else:
+        total_steps = duration_s
 
     traci = _load_traci(traci_module)
     sumo_binary = "sumo-gui" if use_gui else "sumo"
+    sumo_cmd = [sumo_binary, "-c", str(cfg_path)]
+    if output_prefix:
+        sumo_cmd.extend(["--output-prefix", output_prefix])
 
     obstacle_ids: list[str] = []
-    traci.start([sumo_binary, "-c", str(cfg_path)])
+    traci.start(sumo_cmd)
     try:
         for step in range(total_steps):
-            if step == event.start_t:
+            if event is not None and step == event.start_t:
+                assert edge_id is not None and local_pos is not None
                 for lane_idx in event.blocked_lanes:
                     veh_id = f"obstacle_{event.incident_id}_L{lane_idx}"
                     lane_id = f"{edge_id}_{lane_idx}"
@@ -152,12 +173,22 @@ def run_sumo_incident_scenario(
                         departSpeed="0",
                     )
                     traci.vehicle.moveTo(veh_id, lane_id, local_pos)
+                    if hasattr(traci.vehicle, "setSpeedMode"):
+                        traci.vehicle.setSpeedMode(veh_id, 0)
+                    if hasattr(traci.vehicle, "setLaneChangeMode"):
+                        traci.vehicle.setLaneChangeMode(veh_id, 0)
                     traci.vehicle.setSpeed(veh_id, 0.0)
                     obstacle_ids.append(veh_id)
 
-            if step == event.end_t and obstacle_ids:
+            if event is not None and step == event.end_t and obstacle_ids:
+                active_ids = (
+                    set(traci.vehicle.getIDList())
+                    if hasattr(traci.vehicle, "getIDList")
+                    else None
+                )
                 for veh_id in obstacle_ids:
-                    traci.vehicle.remove(veh_id)
+                    if active_ids is None or veh_id in active_ids:
+                        traci.vehicle.remove(veh_id)
                 obstacle_ids.clear()
 
             traci.simulationStep()
@@ -167,20 +198,25 @@ def run_sumo_incident_scenario(
     out_path = (
         Path(metadata_out)
         if metadata_out is not None
-        else cfg_path.parent / f"{event.scenario_id}_incident_metadata.json"
+        else cfg_path.parent / f"{resolved_scenario_id}_incident_metadata.json"
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    metadata = {
-        "scenario_id": event.scenario_id,
-        "incident_id": event.incident_id,
-        "incident_type": event.incident_type,
-        "position_m": event.position_m,
+    metadata: dict[str, Any] = {
+        "scenario_id": resolved_scenario_id,
+        "incident_id": event.incident_id if event is not None else "",
+        "incident_type": event.incident_type if event is not None else "none",
+        "position_m": event.position_m if event is not None else None,
         "edge_id": edge_id,
         "local_pos_m": local_pos,
-        "blocked_lanes": list(event.blocked_lanes),
-        "blocked_lane_ids": [f"{edge_id}_{lane_idx}" for lane_idx in event.blocked_lanes],
-        "start_t": event.start_t,
-        "end_t": event.end_t,
+        "blocked_lanes": list(event.blocked_lanes) if event is not None else [],
+        "blocked_lane_ids": (
+            [f"{edge_id}_{lane_idx}" for lane_idx in event.blocked_lanes]
+            if event is not None and edge_id is not None
+            else []
+        ),
+        "start_t": event.start_t if event is not None else -1,
+        "end_t": event.end_t if event is not None else -1,
+        "output_prefix": output_prefix,
         "sumocfg_path": str(cfg_path),
     }
     out_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")

@@ -14,6 +14,7 @@ from src.tv1_simulation import (
     SUMO_FILES_DIR,
     IncidentEvent,
     build_sumo_xml_files,
+    compile_sumo_network,
     position_to_edge_offset,
     run_sumo_incident_scenario,
     station_to_vsl_edge,
@@ -25,20 +26,34 @@ class _FakeVehicleAPI:
         self._clock = clock
         self.added: list[tuple[int, str, dict[str, Any]]] = []
         self.moved: list[tuple[int, str, str, float]] = []
+        self.speed_modes: list[tuple[int, str, int]] = []
+        self.lc_modes: list[tuple[int, str, int]] = []
         self.speeds: list[tuple[int, str, float]] = []
         self.removed: list[tuple[int, str]] = []
+        self._active_ids: set[str] = set()
 
     def add(self, vehID: str, routeID: str, **kwargs: Any) -> None:
         self.added.append((self._clock[0], vehID, {"routeID": routeID, **kwargs}))
+        self._active_ids.add(vehID)
 
     def moveTo(self, vehID: str, laneID: str, pos: float) -> None:
         self.moved.append((self._clock[0], vehID, laneID, pos))
 
+    def setSpeedMode(self, vehID: str, sm: int) -> None:
+        self.speed_modes.append((self._clock[0], vehID, sm))
+
+    def setLaneChangeMode(self, vehID: str, lcm: int) -> None:
+        self.lc_modes.append((self._clock[0], vehID, lcm))
+
     def setSpeed(self, vehID: str, speed: float) -> None:
         self.speeds.append((self._clock[0], vehID, speed))
 
+    def getIDList(self) -> list[str]:
+        return sorted(self._active_ids)
+
     def remove(self, vehID: str) -> None:
         self.removed.append((self._clock[0], vehID))
+        self._active_ids.discard(vehID)
 
 
 class _FakeTraCI:
@@ -118,9 +133,12 @@ def test_build_sumo_xml_12_segment_topology(tmp_path: Path) -> None:
             assert float(loop.attrib["pos"]) == pytest.approx(5.0)
             assert int(loop.attrib["period"]) == 30
 
-    # 5. Verify sumocfg XML parses cleanly
+    # 5. Verify sumocfg XML parses cleanly and disables vehicle teleporting
     cfg_root = ET.parse(paths["sumocfg"]).getroot()
     assert cfg_root.tag == "configuration"
+    teleport_el = cfg_root.find("./processing/time-to-teleport")
+    assert teleport_el is not None
+    assert teleport_el.attrib["value"] == "-1"
 
 
 def test_network_builder_profiles_and_validation(tmp_path: Path) -> None:
@@ -284,3 +302,36 @@ def test_incident_event_validation_and_mocked_traci_lifecycle(
     monkeypatch.setitem(sys.modules, "traci", None)
     with pytest.raises(RuntimeError, match="SUMO/TraCI"):
         run_sumo_incident_scenario(sumocfg_path=sumocfg_path, event=event)
+
+    # 6. Obstacle speed/lane-change modes locked, output_prefix passed, baseline event=None supported
+    assert len(fake_traci.vehicle.speed_modes) == 2
+    assert all(mode == 0 for _, _, mode in fake_traci.vehicle.speed_modes)
+    assert len(fake_traci.vehicle.lc_modes) == 2
+    assert all(mode == 0 for _, _, mode in fake_traci.vehicle.lc_modes)
+
+    baseline_traci = _FakeTraCI()
+    baseline_meta = run_sumo_incident_scenario(
+        sumocfg_path=sumocfg_path,
+        event=None,
+        scenario_id="vn_bad_high_none",
+        output_prefix="vn_bad_high_none_",
+        metadata_out=tmp_path / "baseline_meta.json",
+        traci_module=baseline_traci,
+    )
+    assert baseline_traci.started_cmd is not None
+    assert "--output-prefix" in baseline_traci.started_cmd
+    assert "vn_bad_high_none_" in baseline_traci.started_cmd
+    assert baseline_traci.steps_executed == 3600
+    assert baseline_traci.vehicle.added == []
+    b_meta = json.loads(baseline_meta.read_text(encoding="utf-8"))
+    assert b_meta["scenario_id"] == "vn_bad_high_none"
+    assert b_meta["incident_type"] == "none"
+
+    # 7. compile_sumo_network raises clear RuntimeError when netconvert binary is missing
+    paths = build_sumo_xml_files(output_dir=tmp_path / "net_build")
+    with pytest.raises(RuntimeError, match="netconvert"):
+        compile_sumo_network(
+            paths["nodes"],
+            paths["edges"],
+            netconvert_binary="__missing_netconvert__",
+        )

@@ -44,11 +44,11 @@ Hệ thống được thiết kế theo kiến trúc **Vertical Slicing (5 modul
 | Vai trò | Nhánh Git | Thư mục sở hữu | Nhiệm vụ chính |
 | :--- | :--- | :--- | :--- |
 | **Leader — Phan Thanh Tùng (`066206004656`)** | `main`, `dev` + `feat/tv5-eval-dashboard` | `src/common/`, `configs/`, `docs/`, CI + `src/tv5_eval_dashboard/` | Quản trị Git/PR, chốt Data Contract, review code, tích hợp hệ thống & trực tiếp phụ trách **TV 5** |
-| **TV 1 (SUMO & Incident Gen)** | `feat/tv1-sumo-sim` | `src/tv1_simulation/` | Dựng mạng 6 km (5 km chính, 12 đoạn 500 m), profile hành vi VN, script TraCI sinh 12 kịch bản sự cố |
-| **TV 2 (Sensor Pipeline)** | `feat/tv2-sensor-pipeline` | `src/tv2_sensor_pipeline/` | Parse E1 XML → CSV 30s, chèn nhiễu cảm biến thực tế, sinh nhãn `ground_truth.csv` theo cặp trạm |
-| **TV 3 (California AID)** | `feat/tv3-california-aid` | `src/tv3_california/` | Cài đặt California Gốc, #7 (khử báo giả), #8 (chống sóng nén) + Grid Search tối ưu `(T1, T2, T3)` |
-| **TV 4 (ML + VSL Control)** | `feat/tv4-ml-vsl` | `src/tv4_ml_vsl/` | Feature Engineering + RF/MLP đối chứng; VSL Controller (`100→80→60 km/h`) qua TraCI & đo KPI |
-| **TV 5 (Eval & TMC Dashboard) — Phan Thanh Tùng (`066206004656`)** | `feat/tv5-eval-dashboard` | `src/tv5_eval_dashboard/` | Tính `DR, FAR, MTTD, PI, ROC/AUC` + dựng Streamlit TMC Dashboard (bản đồ 5 km, VSL, Replay) |
+| **TV 1 (SUMO & Incident Gen)** | `feat/tv1-sumo-sim` | `src/tv1_simulation/` | Dựng mạng 6 km (5 km chính, 12 đoạn 500 m), compile `.net.xml`, profile hành vi VN, script TraCI sinh 12+ kịch bản sự cố & baseline |
+| **TV 2 (Sensor Pipeline)** | `feat/tv2-sensor-pipeline` | `src/tv2_sensor_pipeline/` | Parse E1 XML → CSV 30s, chèn nhiễu cảm biến, sinh `ground_truth.csv` & trích xuất **Virtual Loop CCTV** từ video thật |
+| **TV 3 (California AID)** | `feat/tv3-california-aid` | `src/tv3_california/` | Cài đặt California Gốc, #7 (khử báo giả), #8 (chống sóng nén) + Grid Search tối ưu `(T1..T5)` & xuất `cal8_params.json` |
+| **TV 4 (ML + VSL Control)** | `feat/tv4-ml-vsl` | `src/tv4_ml_vsl/` | Feature Engineering + RF/MLP đối chứng (`mlp_model.joblib`); ghép **Closed-loop TraCI VSL (`100→80→60 km/h`)** & đo KPI |
+| **TV 5 (Eval & TMC Dashboard) — Phan Thanh Tùng (`066206004656`)** | `feat/tv5-eval-dashboard` | `src/tv5_eval_dashboard/` | Tính `DR, FAR, MTTD, PI, ROC/AUC` + dựng Streamlit TMC Dashboard 4 tab (Bản đồ 5 km, Benchmark, VSL & Sim-to-Real CCTV) |
 
 > Xem chi tiết lịch họp Kick-off, tiêu chuẩn hoàn thành (DoD) từng tuần và checklist Day-1 tại [`docs/TEAM_CHARTER_AND_KICKOFF.md`](docs/TEAM_CHARTER_AND_KICKOFF.md).
 

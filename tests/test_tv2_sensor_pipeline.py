@@ -106,6 +106,22 @@ def test_parse_e1_xml_handles_empty_interval_and_zero_end(tmp_path: Path) -> Non
     assert row_60["occupancy_pct"] == pytest.approx(10.0)
 
 
+def test_parse_e1_xml_ignores_trailing_partial_interval(tmp_path: Path) -> None:
+    """Trailing partial SUMO intervals (e.g. end='3601.00') must be skipped cleanly."""
+    xml_content = """<?xml version="1.0" encoding="UTF-8"?>
+<detector>
+    <interval begin="0.00" end="30.00" id="S00_L1" flow="1200.00" occupancy="12.00" speed="25.00"/>
+    <interval begin="30.00" end="31.00" id="S00_L1" flow="0.00" occupancy="0.00" speed="-1.00"/>
+</detector>
+"""
+    xml_file = tmp_path / "e1_partial.xml"
+    xml_file.write_text(xml_content, encoding="utf-8")
+
+    df = parse_e1_xml(xml_file, scenario_id="vn_standard_low_none")
+    validate_sensor_data(df)
+    assert list(df["timestamp"]) == [30]
+
+
 def test_noise_dropout_does_not_bleed_across_stations() -> None:
     """Review Focus #3: per-(scenario_id, station_id) dropout imputation, physical clipping, determinism, level validation."""
     rows: list[dict[str, object]] = []

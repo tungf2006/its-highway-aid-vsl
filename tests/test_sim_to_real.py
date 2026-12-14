@@ -158,3 +158,54 @@ def test_dashboard_tab4_sim_to_real_helpers() -> None:
     assert "CALIFORNIA #8" in html
     assert "MLP NEURAL NET" in html
     assert "60" in html
+
+
+def test_virtual_loop_multilane_occupancy_and_partial_tail_bucket() -> None:
+    """3-lane VirtualLoopZone averages occupancy across lanes and drops <20% trailing tail."""
+    up_zone = VirtualLoopZone(station_id="S00", x1=0.1, y1=0.6, x2=0.7, y2=0.8, num_lanes=3)
+    down_zone = VirtualLoopZone(station_id="S01", x1=0.2, y1=0.3, x2=0.8, y2=0.45, num_lanes=3)
+    agg = VirtualLoopAggregator(
+        scenario_id="cctv_3lane",
+        upstream_zone=up_zone,
+        downstream_zone=down_zone,
+        fps=1.0,
+    )
+    # 30s full bucket + 2s trailing tail (<20% of 30 frames)
+    for sec in range(32):
+        # Single vehicle strictly in lane 0 of S00 -> 1/3 = 33.33% occupancy
+        dets = [FrameDetection(track_id=10 + sec, cx_norm=0.15, cy_norm=0.70, speed_kmh=90.0)]
+        agg.update_frame(sec, dets)
+
+    df = agg.to_dataframe()
+    validate_sensor_data(df)
+    assert sorted(df["timestamp"].unique().tolist()) == [30]
+    s00_occ = float(df[df["station_id"] == "S00"]["occupancy_pct"].iloc[0])
+    assert s00_occ == pytest.approx(100.0 / 3.0, abs=0.5)
+
+
+def test_dashboard_tab4_multi_clip_filtering_avoids_cartesian_explosion() -> None:
+    """Tab 4 helper filters cleanly per clip scenario_id without duplicating merged rows."""
+    from src.tv5_eval_dashboard.app import (
+        _build_demo_sim_to_real_bundle,
+        _build_sim_to_real_detail_table,
+        _filter_sim_to_real_clip,
+    )
+
+    v1, c1, m1, a1 = _build_demo_sim_to_real_bundle()
+    v2 = v1.copy()
+    c2 = c1.copy()
+    m2 = m1.copy()
+    a2 = a1.copy()
+    for frame in (v2, c2, m2, a2):
+        frame["scenario_id"] = "demo_cctv_clip_02"
+
+    v_all = pd.concat([v1, v2], ignore_index=True)
+    c_all = pd.concat([c1, c2], ignore_index=True)
+    m_all = pd.concat([m1, m2], ignore_index=True)
+    a_all = pd.concat([a1, a2], ignore_index=True)
+
+    vc, cc, mc, ac = _filter_sim_to_real_clip(v_all, c_all, m_all, a_all, "demo_cctv_clip_02")
+    assert set(vc["scenario_id"].unique()) == {"demo_cctv_clip_02"}
+    assert len(ac) == len(a2)
+    tbl = _build_sim_to_real_detail_table(vc, cc, mc)
+    assert len(tbl) == len(c2)

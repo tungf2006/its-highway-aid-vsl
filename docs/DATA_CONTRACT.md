@@ -1,7 +1,7 @@
 # Hợp Đồng Dữ Liệu (Data Contract v1.0) — Nhóm Thanh Tùng
 
 > **Người giữ chuẩn:** Phan Thanh Tùng (Tech Lead)  
-> **Trình kiểm định tự động:** `src/common/schemas.py` & `tests/test_contracts.py`
+> **Trình kiểm định tự động:** `src/common/schemas.py` & `tests/test_common.py`
 
 Mọi module giao tiếp với nhau **duy nhất** thông qua 4 chuẩn CSV và 2 Python Interface dưới đây. Việc thay đổi tên cột, kiểu dữ liệu hoặc đơn vị đo chỉ được thực hiện thông qua PR của Leader vào nhánh `dev`.
 
@@ -74,7 +74,7 @@ Ghi nhận cặp kịch bản chạy Closed-loop TraCI cùng `random_seed` giữ
 | `posted_speed_kmh` | `float` | km/h | Tốc độ hiển thị trên biển báo (`100`, `80`, `60`) |
 | `mean_speed_kmh` | `float` | km/h | Tốc độ thực tế của dòng xe |
 | `queue_length_m` | `float` | mét | Chiều dài hàng chờ ùn tắc |
-| `total_delay_veh_hr` | `float` | xe·giờ | Tổng tổn thất thời gian tích lũy |
+| `total_delay_veh_hr` | `float` | xe·giờ | Tổng độ trễ tích lũy **toàn tuyến từ `t=0`** (lặp lại giá trị giống nhau trên mọi `station_id` tại cùng `timestamp`, khớp `compute_vsl_kpi_summary`) |
 | `hard_braking_count` | `int` | lượt | Số pha phanh gấp ($a \le -4.5\text{ m/s}^2$) |
 
 ---

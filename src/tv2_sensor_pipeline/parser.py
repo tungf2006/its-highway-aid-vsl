@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import pandas as pd
 
-from src.common.config import SPEED_LIMIT_KMH, STATION_POSITIONS_M
+from src.common.config import SAMPLING_INTERVAL_S, SPEED_LIMIT_KMH, STATION_POSITIONS_M
 from src.common.schemas import MAX_SPEED_KMH, SENSOR_COLUMNS, VALID_STATION_IDS, validate_sensor_data
 
 
@@ -53,7 +53,7 @@ def parse_e1_xml(xml_path: Path | str, scenario_id: str) -> pd.DataFrame:
             continue
 
         timestamp = int(round(float(end_raw)))
-        if timestamp <= 0:
+        if timestamp <= 0 or timestamp % SAMPLING_INTERVAL_S != 0:
             continue
 
         parsed_id = _parse_detector_id(det_id)

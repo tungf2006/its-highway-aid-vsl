@@ -324,9 +324,9 @@ class California8Detector(BaseIncidentDetector):
 
             occdf, occrdf, docctd = _compute_occ_metrics(occ_up, occ_down, occ_down_prev2)
             cond = (occdf >= self.t1) and (occrdf >= self.t2) and (occ_down <= self.t3)
-            wave_detected = (occ_down >= self.t5 and docctd <= -self.t4) or (
-                occ_down_prev2 >= self.t5 and occ_down < occ_down_prev2 and docctd >= self.t4
-            )
+            # Suppression engages ONLY on a downstream occupancy surge (compression wave arriving from downstream),
+            # never on a downstream occupancy drop (which is the physical signature of a real upstream incident).
+            wave_detected = occ_down >= self.t5 and docctd <= -self.t4
 
             state = self._state[pair_id]
             suppressed = False

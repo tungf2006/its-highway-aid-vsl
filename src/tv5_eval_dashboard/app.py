@@ -555,6 +555,50 @@ def _load_sim_to_real_bundle(
     return video_df, pred_cal8, pred_mlp, advisory_df, False
 
 
+def _filter_sim_to_real_clip(
+    video_df: pd.DataFrame,
+    pred_cal8: pd.DataFrame,
+    pred_mlp: pd.DataFrame,
+    adv_vsl_df: pd.DataFrame,
+    clip_id: str,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Filter all Sim-to-Real DataFrames cleanly to a single CCTV clip scenario_id."""
+    return (
+        video_df[video_df["scenario_id"].astype(str) == clip_id].copy(),
+        pred_cal8[pred_cal8["scenario_id"].astype(str) == clip_id].copy(),
+        pred_mlp[pred_mlp["scenario_id"].astype(str) == clip_id].copy(),
+        adv_vsl_df[adv_vsl_df["scenario_id"].astype(str) == clip_id].copy(),
+    )
+
+
+def _build_sim_to_real_detail_table(
+    video_clip_df: pd.DataFrame,
+    pred_clip_cal8: pd.DataFrame,
+    pred_clip_mlp: pd.DataFrame,
+) -> pd.DataFrame:
+    """Build 30s comparison table for a single CCTV clip without Cartesian duplication."""
+    s00_tbl = (
+        video_clip_df[video_clip_df["station_id"] == "S00"][
+            ["timestamp", "occupancy_pct", "speed_kmh", "emergency_lane_flow_vph"]
+        ]
+        .rename(
+            columns={
+                "timestamp": "t (s)",
+                "occupancy_pct": "S00 Occ (%)",
+                "speed_kmh": "S00 Speed (km/h)",
+                "emergency_lane_flow_vph": "Làn KC (vph)",
+            }
+        )
+    )
+    c8_tbl = pred_clip_cal8[["timestamp", "pred_incident", "score"]].rename(
+        columns={"timestamp": "t (s)", "pred_incident": "Cal#8 Alarm", "score": "Cal#8 Score"}
+    )
+    mlp_tbl = pred_clip_mlp[["timestamp", "pred_incident", "score"]].rename(
+        columns={"timestamp": "t (s)", "pred_incident": "MLP Alarm", "score": "MLP Score"}
+    )
+    return s00_tbl.merge(c8_tbl, on="t (s)").merge(mlp_tbl, on="t (s)")
+
+
 def _build_sim_to_real_timeline_figure(
     video_sensor_df: pd.DataFrame,
     pred_cal8: pd.DataFrame,
@@ -927,10 +971,24 @@ def main() -> None:
                 "hoặc tải trực tiếp clip `.mp4` bên dưới."
             )
 
-        cal8_vsl_rows = adv_vsl_df[adv_vsl_df["model_name"] == "cal_8"]
-        mlp_vsl_rows = adv_vsl_df[adv_vsl_df["model_name"] == "mlp"]
-        cal8_alarms = int(pred_v_cal8["pred_incident"].sum())
-        mlp_alarms = int(pred_v_mlp["pred_incident"].sum())
+        clip_ids = sorted(video_df["scenario_id"].astype(str).unique().tolist())
+        if len(clip_ids) > 1:
+            selected_clip = st.selectbox(
+                "Chọn clip CCTV kiểm chứng",
+                options=clip_ids,
+                key="s2r_clip_selector",
+            )
+        else:
+            selected_clip = clip_ids[0]
+
+        video_clip_df, pred_clip_cal8, pred_clip_mlp, adv_clip_df = _filter_sim_to_real_clip(
+            video_df, pred_v_cal8, pred_v_mlp, adv_vsl_df, selected_clip
+        )
+
+        cal8_vsl_rows = adv_clip_df[adv_clip_df["model_name"] == "cal_8"]
+        mlp_vsl_rows = adv_clip_df[adv_clip_df["model_name"] == "mlp"]
+        cal8_alarms = int(pred_clip_cal8["pred_incident"].sum())
+        mlp_alarms = int(pred_clip_mlp["pred_incident"].sum())
         cal8_min_vsl = float(cal8_vsl_rows["advisory_vsl_s00_kmh"].min()) if not cal8_vsl_rows.empty else 100.0
         mlp_min_vsl = float(mlp_vsl_rows["advisory_vsl_s00_kmh"].min()) if not mlp_vsl_rows.empty else 100.0
 
@@ -941,7 +999,7 @@ def main() -> None:
 
         left_col, right_col = st.columns([1.35, 1.0])
         with left_col:
-            s2r_fig = _build_sim_to_real_timeline_figure(video_df, pred_v_cal8, pred_v_mlp)
+            s2r_fig = _build_sim_to_real_timeline_figure(video_clip_df, pred_clip_cal8, pred_clip_mlp)
             st.plotly_chart(s2r_fig, width="stretch")
 
         with right_col:
@@ -960,26 +1018,7 @@ def main() -> None:
                 )
 
         st.markdown("#### 📋 Bảng Đối Chứng Chi Tiết Theo Chu Kỳ 30s (California #8 vs. MLP)")
-        s00_tbl = (
-            video_df[video_df["station_id"] == "S00"][
-                ["timestamp", "occupancy_pct", "speed_kmh", "emergency_lane_flow_vph"]
-            ]
-            .rename(
-                columns={
-                    "timestamp": "t (s)",
-                    "occupancy_pct": "S00 Occ (%)",
-                    "speed_kmh": "S00 Speed (km/h)",
-                    "emergency_lane_flow_vph": "Làn KC (vph)",
-                }
-            )
-        )
-        c8_tbl = pred_v_cal8[["timestamp", "pred_incident", "score"]].rename(
-            columns={"timestamp": "t (s)", "pred_incident": "Cal#8 Alarm", "score": "Cal#8 Score"}
-        )
-        mlp_tbl = pred_v_mlp[["timestamp", "pred_incident", "score"]].rename(
-            columns={"timestamp": "t (s)", "pred_incident": "MLP Alarm", "score": "MLP Score"}
-        )
-        merged_tbl = s00_tbl.merge(c8_tbl, on="t (s)").merge(mlp_tbl, on="t (s)")
+        merged_tbl = _build_sim_to_real_detail_table(video_clip_df, pred_clip_cal8, pred_clip_mlp)
         st.dataframe(merged_tbl, width="stretch", hide_index=True)
 
 

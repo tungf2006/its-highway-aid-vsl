@@ -40,6 +40,7 @@ class VirtualLoopZone:
     x2: float
     y2: float
     meters_per_pixel: float = 0.08
+    num_lanes: int = 1
 
     def __post_init__(self) -> None:
         if self.station_id not in VALID_STATION_IDS:
@@ -52,10 +53,22 @@ class VirtualLoopZone:
             raise ValueError(f"Invalid vertical ROI bounds: ({self.y1}, {self.y2})")
         if self.meters_per_pixel <= 0.0:
             raise ValueError(f"meters_per_pixel must be > 0, got {self.meters_per_pixel}")
+        if self.num_lanes < 1:
+            raise ValueError(f"num_lanes must be >= 1, got {self.num_lanes}")
 
     def contains(self, cx_norm: float, cy_norm: float) -> bool:
         """Return True if a normalized vehicle center falls inside this virtual loop."""
         return (self.x1 <= cx_norm <= self.x2) and (self.y1 <= cy_norm <= self.y2)
+
+    def lane_index(self, cx_norm: float, cy_norm: float) -> int | None:
+        """Return 0-based lane index inside this ROI if hit, else None."""
+        if not self.contains(cx_norm, cy_norm):
+            return None
+        if self.num_lanes == 1:
+            return 0
+        rel_x = (cx_norm - self.x1) / max(1e-9, self.x2 - self.x1)
+        idx = int(rel_x * self.num_lanes)
+        return min(self.num_lanes - 1, max(0, idx))
 
 
 @dataclass(frozen=True)
@@ -99,10 +112,22 @@ class VirtualLoopAggregator:
 
         self.scenario_id: str = scenario_id.strip()
         self.upstream_zone: VirtualLoopZone = upstream_zone or VirtualLoopZone(
-            station_id="S00", x1=0.15, y1=0.62, x2=0.80, y2=0.82
+            station_id="S00",
+            x1=0.15,
+            y1=0.62,
+            x2=0.80,
+            y2=0.82,
+            meters_per_pixel=0.06,
+            num_lanes=3,
         )
         self.downstream_zone: VirtualLoopZone = downstream_zone or VirtualLoopZone(
-            station_id="S01", x1=0.25, y1=0.30, x2=0.75, y2=0.46
+            station_id="S01",
+            x1=0.25,
+            y1=0.30,
+            x2=0.75,
+            y2=0.46,
+            meters_per_pixel=0.14,
+            num_lanes=3,
         )
         if self.upstream_zone.station_id == self.downstream_zone.station_id:
             raise ValueError("upstream_zone and downstream_zone must have distinct station_ids")
@@ -116,7 +141,8 @@ class VirtualLoopAggregator:
 
         self._prev_positions: dict[int, tuple[int, float, float]] = {}
         self._bucket_frames: dict[int, int] = defaultdict(int)
-        self._occupied_frames: dict[tuple[int, str], int] = defaultdict(int)
+        self._bucket_frame_bounds: dict[int, tuple[int, int]] = {}
+        self._occupied_lane_fracs: dict[tuple[int, str], float] = defaultdict(float)
         self._station_tracks: dict[tuple[int, str], set[int]] = defaultdict(set)
         self._station_speeds: dict[tuple[int, str], list[float]] = defaultdict(list)
         self._emergency_tracks: dict[int, set[int]] = defaultdict(set)
@@ -153,14 +179,20 @@ class VirtualLoopAggregator:
         bucket_idx = int((frame_idx / self.fps) // self.sampling_interval_s)
         timestamp = (bucket_idx + 1) * self.sampling_interval_s
         self._bucket_frames[timestamp] += 1
+        if timestamp not in self._bucket_frame_bounds:
+            self._bucket_frame_bounds[timestamp] = (frame_idx, frame_idx)
+        else:
+            min_f, max_f = self._bucket_frame_bounds[timestamp]
+            self._bucket_frame_bounds[timestamp] = (min(min_f, frame_idx), max(max_f, frame_idx))
 
         zones = (self.upstream_zone, self.downstream_zone)
-        zone_hit: dict[str, bool] = {z.station_id: False for z in zones}
+        zone_lane_hits: dict[str, set[int]] = {z.station_id: set() for z in zones}
 
         for det in detections:
             for zone in zones:
-                if zone.contains(det.cx_norm, det.cy_norm):
-                    zone_hit[zone.station_id] = True
+                lane_idx = zone.lane_index(det.cx_norm, det.cy_norm)
+                if lane_idx is not None:
+                    zone_lane_hits[zone.station_id].add(lane_idx)
                     self._station_tracks[(timestamp, zone.station_id)].add(det.track_id)
                     est_speed = self._estimate_speed_kmh(det, frame_idx, zone.meters_per_pixel)
                     if est_speed is not None:
@@ -173,26 +205,44 @@ class VirtualLoopAggregator:
 
             self._prev_positions[det.track_id] = (frame_idx, det.cx_norm, det.cy_norm)
 
-        for station_id, hit in zone_hit.items():
-            if hit:
-                self._occupied_frames[(timestamp, station_id)] += 1
+        for zone in zones:
+            hits = zone_lane_hits[zone.station_id]
+            if hits:
+                self._occupied_lane_fracs[(timestamp, zone.station_id)] += (
+                    len(hits) / float(zone.num_lanes)
+                )
 
     def to_dataframe(self) -> pd.DataFrame:
         """Export aggregated 30s virtual-loop measurements validated against Data Contract."""
         if not self._bucket_frames:
             raise ValueError("No video frames have been ingested yet")
 
-        scale_to_vph = 3600.0 / float(self.sampling_interval_s)
+        sorted_timestamps = sorted(self._bucket_frames)
+        expected_frames_per_bucket = self.sampling_interval_s * self.fps
+
+        # Drop trailing ultra-short partial bucket (<20% coverage) when full buckets exist
+        if len(sorted_timestamps) > 1:
+            last_ts = sorted_timestamps[-1]
+            if self._bucket_frames[last_ts] < 0.2 * expected_frames_per_bucket:
+                sorted_timestamps = sorted_timestamps[:-1]
+
         rows: list[dict[str, Any]] = []
 
-        for timestamp in sorted(self._bucket_frames):
+        for timestamp in sorted_timestamps:
             n_frames = max(1, self._bucket_frames[timestamp])
+            if n_frames >= 0.8 * expected_frames_per_bucket:
+                effective_s = float(self.sampling_interval_s)
+            else:
+                min_f, max_f = self._bucket_frame_bounds[timestamp]
+                span_s = (max_f - min_f + 1) / self.fps
+                effective_s = float(min(self.sampling_interval_s, max(1.0 / self.fps, span_s)))
+            scale_to_vph = 3600.0 / effective_s
             emg_flow = float(len(self._emergency_tracks.get(timestamp, set()))) * scale_to_vph
 
             for zone in (self.upstream_zone, self.downstream_zone):
                 sid = zone.station_id
-                occ_frames = self._occupied_frames.get((timestamp, sid), 0)
-                occ_pct = float(np.clip(100.0 * occ_frames / n_frames, 0.0, 100.0))
+                occ_frac = self._occupied_lane_fracs.get((timestamp, sid), 0.0)
+                occ_pct = float(np.clip(100.0 * occ_frac / n_frames, 0.0, 100.0))
                 flow_vph = float(len(self._station_tracks.get((timestamp, sid), set()))) * scale_to_vph
 
                 speeds = self._station_speeds.get((timestamp, sid), [])

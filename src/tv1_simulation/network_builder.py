@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -318,6 +319,9 @@ def build_sumo_xml_files(
     rng_el = ET.SubElement(cfg_root, "random_number")
     ET.SubElement(rng_el, "seed", {"value": str(random_seed)})
 
+    proc_el = ET.SubElement(cfg_root, "processing")
+    ET.SubElement(proc_el, "time-to-teleport", {"value": "-1"})
+
     sumocfg_path = _write_xml(cfg_root, out_dir / "highway.sumocfg")
 
     return {
@@ -327,3 +331,46 @@ def build_sumo_xml_files(
         "detectors": detectors_path,
         "sumocfg": sumocfg_path,
     }
+
+
+def compile_sumo_network(
+    nodes_path: Path | str,
+    edges_path: Path | str,
+    output_net_path: Path | str | None = None,
+    netconvert_binary: str = "netconvert",
+) -> Path:
+    """Compile SUMO node & edge XML files into a binary-free .net.xml using netconvert."""
+    nodes = Path(nodes_path)
+    edges = Path(edges_path)
+    if not nodes.is_file():
+        raise FileNotFoundError(f"Nodes XML file not found: {nodes}")
+    if not edges.is_file():
+        raise FileNotFoundError(f"Edges XML file not found: {edges}")
+
+    net_out = (
+        Path(output_net_path)
+        if output_net_path is not None
+        else nodes.parent / "highway.net.xml"
+    )
+    net_out.parent.mkdir(parents=True, exist_ok=True)
+
+    cmd = [
+        netconvert_binary,
+        "--node-files",
+        str(nodes),
+        "--edge-files",
+        str(edges),
+        "-o",
+        str(net_out),
+    ]
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
+    except FileNotFoundError as exc:
+        raise RuntimeError(
+            f"SUMO '{netconvert_binary}' binary not found. Install Eclipse SUMO and add it to PATH."
+        ) from exc
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(
+            f"netconvert failed with exit code {exc.returncode}: {exc.stderr.strip()}"
+        ) from exc
+    return net_out
