@@ -49,7 +49,7 @@
 - **A (Accountable — Duyệt PR & giữ chuẩn):** Leader **Phan Thanh Tùng** (duyệt mọi PR vào `dev`/`main`, kiểm soát `src/common/`).
 - **C (Consulted — Phối hợp biên):**
   - TV 1 ↔ TV 2: định dạng file XML E1 & JSON metadata sự cố.
-  - TV 1 ↔ TV 4: hàm chạy Closed-loop TraCI & `lane.setMaxSpeed()`.
+  - TV 1 ↔ TV 4: hàm chạy Closed-loop TraCI & `edge.setMaxSpeed()`.
   - TV 3/TV 4 ↔ TV 5: cột `score` chuẩn hóa `[0, 1]` để vẽ ROC mượt.
 
 ---
@@ -57,7 +57,7 @@
 ## 4. Lộ Trình 10 Tuần (5 Sprints × 2 Tuần)
 
 - **Sprint 1 — Tuần 1–2 (Khởi động, Setup & Chạy thông mạch Mock):**
-  - Cả 5 người setup `.venv`, chạy `pytest -v` (25/25 pass), mở PR đầu tiên vào `dev` làm quen quy trình Git + CI.
+  - Cả 5 người setup `.venv`, chạy `pytest -v` (35/35 pass), mở PR đầu tiên vào `dev` làm quen quy trình Git + CI.
   - TV 1 cài Eclipse SUMO + biên dịch mạng 12 đoạn 500 m (`seg_00..seg_11`) chạy xe cơ bản trên `sumo-gui`.
   - TV 2–TV 5 mở rộng tính năng và unit test TDD trên Mock Data.
   - **Gate 1 (Cuối Tuần 2):** Merge vòng 1 vào `dev`, CI xanh 100%, TV 1 xác nhận mạng SUMO chạy ổn định.

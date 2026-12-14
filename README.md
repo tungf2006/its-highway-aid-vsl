@@ -82,8 +82,9 @@ streamlit run src/tv5_eval_dashboard/app.py
 
 ## 5. Tài Liệu Bắt Buộc Đọc Trước Khi Code
 
-1. [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) — **Bản kế hoạch tổng hợp ngắn gọn** (phân công 5 TV, lộ trình 10 tuần / 5 Sprint & quy tắc nhóm).
-2. [`docs/TEAM_CHARTER_AND_KICKOFF.md`](docs/TEAM_CHARTER_AND_KICKOFF.md) — Sổ tay Leader, Agenda Kick-off, lộ trình 10 tuần & ma trận RACI chi tiết.
-3. [`docs/ARCHITECTURE_DESIGN.md`](docs/ARCHITECTURE_DESIGN.md) — Thiết kế hệ thống & bộ 6 sơ đồ (Architecture, ERD, Class, Sequence, State Machine, Use Case + file `.drawio`).
-4. [`docs/DATA_CONTRACT.md`](docs/DATA_CONTRACT.md) — Schema 4 bảng CSV & Interface Python dùng chung.
-5. [`CONTRIBUTING.md`](CONTRIBUTING.md) — Luật nhánh Git, quy ước Commit & quy trình Pull Request.
+1. [`docs/MEMBER_GUIDE.md`](docs/MEMBER_GUIDE.md) — **Sổ tay "cầm tay chỉ việc" từng bước cho TV 1 → TV 5** (cài đặt, lệnh chạy mẫu từng module, Sim-to-Real CCTV & FAQ xử lý lỗi).
+2. [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) — **Bản kế hoạch tổng hợp ngắn gọn** (phân công 5 TV, lộ trình 10 tuần / 5 Sprint & quy tắc nhóm).
+3. [`docs/TEAM_CHARTER_AND_KICKOFF.md`](docs/TEAM_CHARTER_AND_KICKOFF.md) — Sổ tay Leader, Agenda Kick-off, lộ trình 10 tuần & ma trận RACI chi tiết.
+4. [`docs/ARCHITECTURE_DESIGN.md`](docs/ARCHITECTURE_DESIGN.md) — Thiết kế hệ thống & bộ 6 sơ đồ (Architecture, ERD, Class, Sequence, State Machine, Use Case + file `.drawio`).
+5. [`docs/DATA_CONTRACT.md`](docs/DATA_CONTRACT.md) — Schema 4 bảng CSV & Interface Python dùng chung.
+6. [`CONTRIBUTING.md`](CONTRIBUTING.md) — Luật nhánh Git, quy ước Commit & quy trình Pull Request.
