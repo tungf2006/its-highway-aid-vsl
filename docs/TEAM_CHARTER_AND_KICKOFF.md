@@ -54,33 +54,33 @@
 
 ---
 
-## 4. Lộ Trình 4 Tuần (Sprint Plan)
+## 4. Lộ Trình 10 Tuần (5 Sprints × 2 Tuần)
 
-- **Tuần 1 (Khởi động & Chạy thông mạch Mock):**
-  - Day 1: Cả 5 người setup `.venv`, chạy `pytest` xanh, mở PR đầu tiên (test flow Git).
-  - TV 1 cài SUMO + dựng xong mạng 6 km chạy được xe cơ bản.
-  - TV 2 hoàn thiện `noise_injector.py` & `ground_truth.py` chạy test trên XML mẫu.
-  - TV 3 hoàn thiện tinh chỉnh California Gốc/#7/#8 + Grid Search chạy trên Mock Data.
-  - TV 4 hoàn thiện Feature Engineering + train RF/MLP trên Mock Data.
-  - TV 5 hoàn thiện biểu đồ ROC + khung bản đồ 5 km trên Dashboard.
-  - **Cổng kiểm soát (Gate 1 — Cuối Tuần 1):** Merge vòng 1 vào `dev`, CI xanh 100%.
+- **Sprint 1 — Tuần 1–2 (Khởi động, Setup & Chạy thông mạch Mock):**
+  - Cả 5 người setup `.venv`, chạy `pytest -v` (25/25 pass), mở PR đầu tiên vào `dev` làm quen quy trình Git + CI.
+  - TV 1 cài Eclipse SUMO + biên dịch mạng 12 đoạn 500 m (`seg_00..seg_11`) chạy xe cơ bản trên `sumo-gui`.
+  - TV 2–TV 5 mở rộng tính năng và unit test TDD trên Mock Data.
+  - **Gate 1 (Cuối Tuần 2):** Merge vòng 1 vào `dev`, CI xanh 100%, TV 1 xác nhận mạng SUMO chạy ổn định.
 
-- **Tuần 2 (Dữ liệu SUMO thật & Benchmark AID):**
-  - TV 1 chạy đủ 12 kịch bản thật (2 hành vi × 3 lưu lượng × 2 loại sự cố) bàn giao cho TV 2.
-  - TV 2 xuất bộ dữ liệu thật `sensor_data.csv` & `ground_truth.csv` (v1.0).
-  - TV 3 chạy Grid Search tối ưu California trên tập Train và đánh giá trên tập Test.
-  - TV 4 train RF & MLP trên cùng tập Train/Test với TV 3 (tách theo `scenario_id` chống data leakage).
-  - **Cổng kiểm soát (Gate 2 — Cuối Tuần 2):** Có bảng so sánh DR/FAR/MTTD/PI thật giữa 5 mô hình (`cal_orig, cal_7, cal_8, rf, mlp`).
+- **Sprint 2 — Tuần 3–4 (Dữ liệu SUMO thật & 3 Mức Nhiễu Cảm Biến):**
+  - TV 1 hiệu chỉnh hành vi VN (`vn_standard` vs `vn_bad`), chạy đủ 12 kịch bản thật bàn giao XML + JSON metadata cho TV 2.
+  - TV 2 xuất bộ dữ liệu thật `sensor_data.csv` & `ground_truth.csv` (v1.0) kèm thử nghiệm 3 mức nhiễu và bộ lọc trung vị/bù mất gói.
+  - **Gate 2 (Cuối Tuần 4):** Bộ dữ liệu SUMO thật đạt 100% kiểm định Schema Data Contract.
 
-- **Tuần 3 (Tích hợp Closed-loop VSL & Hoàn thiện TMC Dashboard):**
-  - TV 4 + TV 1 ghép `California #8` / `RF` vào vòng lặp TraCI kích hoạt VSL (`100 → 80 → 60 km/h`), chạy cặp `No-VSL` vs `VSL` cùng seed → xuất `vsl_comparison.csv`.
-  - TV 5 nạp toàn bộ dữ liệu thật vào Streamlit Dashboard TMC, hoàn thiện chế độ Replay + bảng so sánh hiệu quả VSL.
-  - **Cổng kiểm soát (Gate 3 — Cuối Tuần 3):** Đóng băng tính năng (Code Freeze), merge vào `main`.
+- **Sprint 3 — Tuần 5–6 (Tối Ưu California & Học Máy Trên Dữ Liệu Thật):**
+  - TV 3 chạy Grid Search tối ưu `(T1..T5)` theo từng mức lưu lượng/nhiễu và phân tích độ bền chống sóng nén của California #8.
+  - TV 4 huấn luyện RF & MLP (tách theo `scenario_id`, chống data leakage) + phân tích **Feature Importance** chứng minh giá trị đặc trưng `emergency_lane_flow_vph` VN.
+  - **Gate 3 (Cuối Tuần 6):** Chốt bảng đối chứng thật (`DR, FAR, MTTD, PI, ROC`, Confusion Matrix) giữa 5 mô hình AID.
 
-- **Tuần 4 (Báo cáo, Slide & Diễn tập Bảo vệ):**
-  - Xuất toàn bộ hình vẽ chất lượng cao từ TV 5 đưa vào báo cáo Word (`tieu-luan-vn`).
-  - Mỗi thành viên viết phần báo cáo & 3–4 slide cho đúng module mình code.
-  - Diễn tập demo 15 phút + luyện hỏi đáp phản biện (câu hỏi khó về sóng nén, data leakage, xe máy/làn khẩn cấp VN).
+- **Sprint 4 — Tuần 7–8 (Closed-loop TraCI VSL & Hoàn Thiện TMC Dashboard):**
+  - TV 4 + TV 1 ghép `California #8` & `RF/MLP` vào vòng lặp TraCI kích hoạt VSL (`100 → 80 → 60 km/h`), chạy cặp `No-VSL` vs `VSL` cùng seed → xuất `vsl_comparison.csv` thật.
+  - TV 5 (**Phan Thanh Tùng**) nạp toàn bộ dữ liệu thật vào Streamlit Dashboard TMC, hoàn thiện **Auto-Play Replay**, so sánh `vn_standard` vs `vn_bad` và xuất hình chất lượng cao.
+  - **Gate 4 — Code Freeze (Cuối Tuần 8):** Đóng băng tính năng, merge vào `main`.
+
+- **Sprint 5 — Tuần 9–10 (Báo Cáo, Slide, Tuần Buffer & Diễn Tập Bảo Vệ):**
+  - **Tuần 9:** Mỗi thành viên viết phần báo cáo Word (`tieu-luan-vn`) & 3–4 slide đúng module mình code; Leader tổng hợp bản hoàn chỉnh.
+  - **Tuần 10 (Buffer):** Xử lý lỗi phát sinh, diễn tập demo 15 phút & luyện hỏi đáp phản biện (sóng nén, data leakage, làn khẩn cấp VN).
+  - **Gate 5 (Cuối Tuần 10):** Hoàn thiện toàn bộ hồ sơ nộp & bảo vệ.
 
 ---
 

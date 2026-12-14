@@ -25,23 +25,24 @@ Mỗi thành viên sở hữu **1 nhánh Git + 1 thư mục code + phần báo c
 | Vai trò | Phụ trách | Nhánh Git | Thư mục sở hữu | Công việc thật cần thực hiện & Đầu ra bắt buộc (DoD) |
 | :---: | :--- | :--- | :--- | :--- |
 | **TV 1** | *(Chốt tên)* | `feat/tv1-sumo-sim` | `src/tv1_simulation/` | Cài Eclipse SUMO, biên dịch mạng 12 đoạn (`highway.net.xml`), tinh chỉnh hành vi VN chuẩn vs. kém, chạy đủ **12 kịch bản thật** (2 hành vi × 3 mức lưu lượng × 2 loại sự cố: 1 làn / 2 làn) và xuất E1 XML + JSON metadata. |
-| **TV 2** | *(Chốt tên)* | `feat/tv2-sensor-pipeline` | `src/tv2_sensor_pipeline/` | Xử lý toàn bộ E1 XML thật của TV 1 → xuất `sensor_data.csv` & `ground_truth.csv` (kèm nhãn sóng nén `wave_events`); thử nghiệm **3 mức nhiễu cảm biến** (thấp/trung bình/cao) & đánh giá phương pháp bù dữ liệu mất gói. |
-| **TV 3** | *(Chốt tên)* | `feat/tv3-california-aid` | `src/tv3_california/` | Kiểm chứng California Gốc, #7, #8 trên dữ liệu SUMO thật; chạy **Grid Search** tối ưu ngưỡng `(T1, T2, T3, T4, T5)` cho cao tốc VN; phân tích sâu hiệu quả khử báo giả (#7) & chống sóng nén xe tải chậm (#8). |
-| **TV 4** | *(Chốt tên)* | `feat/tv4-ml-vsl` | `src/tv4_ml_vsl/` | Tối ưu mô hình **RF & MLP** đối chứng với California (tách Train/Test theo `scenario_id`, cấm rò rỉ dữ liệu); ghép **vòng lặp Closed-loop TraCI VSL** thật vào SUMO đo so sánh `No-VSL` vs. `VSL` → xuất `vsl_comparison.csv`. |
-| **TV 5** | **Phan Thanh Tùng** (`066206004656`) *(Leader)* | `feat/tv5-eval-dashboard` | `src/tv5_eval_dashboard/` | Tổng hợp đánh giá `DR, FAR, MTTD, PI, ROC/AUC` cho toàn bộ thực nghiệm thật; nâng cấp **Streamlit TMC Dashboard** (bản đồ 5 km, biển báo VSL, chế độ Replay, so sánh hành vi VN & hiệu quả VSL) + xuất biểu đồ chuẩn cho báo cáo. |
+| **TV 2** | *(Chốt tên)* | `feat/tv2-sensor-pipeline` | `src/tv2_sensor_pipeline/` | Xử lý toàn bộ E1 XML thật của TV 1 → xuất `sensor_data.csv` & `ground_truth.csv` (kèm nhãn sóng nén `wave_events`); thử nghiệm **3 mức nhiễu cảm biến** (thấp/trung bình/cao) & so sánh bộ lọc trung vị / bù dữ liệu mất gói chống spike. |
+| **TV 3** | *(Chốt tên)* | `feat/tv3-california-aid` | `src/tv3_california/` | Kiểm chứng California Gốc, #7, #8 trên dữ liệu SUMO thật; chạy **Grid Search** tối ưu ngưỡng `(T1, T2, T3, T4, T5)` theo từng mức lưu lượng & mức nhiễu; phân tích sâu hiệu quả khử báo giả (#7) & chống sóng nén xe tải chậm (#8). |
+| **TV 4** | *(Chốt tên)* | `feat/tv4-ml-vsl` | `src/tv4_ml_vsl/` | Tối ưu mô hình **RF & MLP** đối chứng với California (tách Train/Test theo `scenario_id`, kèm phân tích **Feature Importance** chứng minh giá trị của `emergency_lane_flow_vph` VN); ghép **vòng lặp Closed-loop TraCI VSL** thật vào SUMO so sánh `No-VSL` vs. `VSL` (kích hoạt bằng Cal #8 vs. ML) → xuất `vsl_comparison.csv`. |
+| **TV 5** | **Phan Thanh Tùng** (`066206004656`) *(Leader)* | `feat/tv5-eval-dashboard` | `src/tv5_eval_dashboard/` | Tổng hợp đánh giá `DR, FAR, MTTD, PI, ROC/AUC` + **Confusion Matrix** + so sánh `vn_standard` vs. `vn_bad`; nâng cấp **Streamlit TMC Dashboard** (bản đồ 5 km, biển báo VSL, **Auto-Play Replay**, xuất biểu đồ độ phân giải cao cho báo cáo). |
 
 > **Vai trò Tech Lead — Phan Thanh Tùng (`066206004656`):** Giữ chuẩn `src/common/` & `configs/highway_config.yaml`, review mọi Pull Request vào `dev`/`main`, kiểm soát tiến độ 4 mốc kiểm soát (Gate 1–4) và trực tiếp phụ trách **TV 5 (Evaluation & TMC Dashboard)**.
 
 ---
 
-## 3. Lộ Trình Thực Hiện 4 Tuần (4 Sprints & 4 Gates)
+## 3. Lộ Trình Thực Hiện 10 Tuần (5 Sprints × 2 Tuần & 5 Gates)
 
-| Tuần | Mục tiêu trọng tâm | Cổng kiểm soát cuối tuần (Gate) |
+| Sprint / Tuần | Mục tiêu trọng tâm | Cổng kiểm soát cuối Sprint (Gate) |
 | :---: | :--- | :--- |
-| **Tuần 1** | Setup môi trường `.venv`, chạy `pytest -v` (25/25 pass); TV 1 dựng mạng SUMO chạy xe thật; TV 2–TV 5 mở rộng code & test trên Mock Data. | **Gate 1:** 5/5 bạn mở PR đầu tiên vào `dev`, CI `verify-contracts` xanh 100%. |
-| **Tuần 2** | TV 1 chạy đủ 12 kịch bản thật → TV 2 xuất `sensor_data.csv` & `ground_truth.csv` bản v1.0 → TV 3 chạy Grid Search & TV 4 huấn luyện RF/MLP trên dữ liệu thật. | **Gate 2:** Có bảng đối chứng thật (`DR, FAR, MTTD, PI, ROC`) giữa 5 mô hình AID. |
-| **Tuần 3** | TV 1 + TV 4 hoàn thiện Closed-loop TraCI VSL xuất `vsl_comparison.csv` thật; TV 5 nạp toàn bộ dữ liệu thật hoàn thiện Dashboard TMC. | **Gate 3 (Code Freeze):** Merge toàn bộ bản hoàn thiện vào `main`, demo chạy mượt 3 tab. |
-| **Tuần 4** | Mỗi thành viên viết phần báo cáo Word & 3–4 slide đúng module mình code; tổng hợp báo cáo, diễn tập demo 15 phút & luyện phản biện. | **Gate 4:** Hoàn chỉnh báo cáo, slide, video/demo bảo vệ sẵn sàng nộp. |
+| **Sprint 1**<br>*(Tuần 1–2)* | Setup môi trường `.venv`, chạy `pytest -v` (25/25 pass); TV 1 cài Eclipse SUMO, dựng mạng 12 đoạn 500 m chạy xe thật kiểm chứng trên `sumo-gui`; TV 2–TV 5 mở rộng code & unit test TDD trên Mock Data. | **Gate 1 (Cuối Tuần 2):** 5/5 bạn mở PR đầu tiên vào `dev`, CI `verify-contracts` xanh 100%, TV 1 demo video/ảnh chạy xe SUMO. |
+| **Sprint 2**<br>*(Tuần 3–4)* | TV 1 hiệu chỉnh hành vi VN (`vn_standard` vs `vn_bad`), chạy đủ **12 kịch bản thật**; TV 2 xuất `sensor_data.csv` & `ground_truth.csv` thật (kèm 3 mức nhiễu & so sánh bộ lọc trung vị/bù mất gói). | **Gate 2 (Cuối Tuần 4):** Bộ dữ liệu SUMO thật v1.0 vượt qua 100% kiểm định Schema & bàn giao cho TV 3, TV 4, TV 5. |
+| **Sprint 3**<br>*(Tuần 5–6)* | TV 3 chạy Grid Search tối ưu `(T1..T5)` theo mức lưu lượng/nhiễu trên dữ liệu thật; TV 4 huấn luyện RF & MLP (LOSO/GroupKFold) + phân tích **Feature Importance** (đặc trưng `emergency_lane_flow_vph` VN). | **Gate 3 (Cuối Tuần 6):** Chốt bảng đối chứng AID thật (`DR, FAR, MTTD, PI, ROC`, Confusion Matrix) giữa 5 mô hình. |
+| **Sprint 4**<br>*(Tuần 7–8)* | TV 4 + TV 1 ghép **Closed-loop TraCI VSL** thật (`No-VSL` vs `VSL` kích hoạt bằng Cal #8 vs ML) xuất `vsl_comparison.csv`; TV 5 hoàn thiện Dashboard TMC (**Auto-Play Replay**, so sánh `vn_standard` vs `vn_bad`, xuất hình chuẩn báo cáo). | **Gate 4 — Code Freeze (Cuối Tuần 8):** Merge toàn bộ bản hoàn thiện vào `main`, demo chạy mượt 3 tab trên dữ liệu thật. |
+| **Sprint 5**<br>*(Tuần 9–10)* | **Tuần 9:** Mỗi TV viết phần báo cáo Word chuẩn đại học VN & 3–4 slide đúng module mình code, Leader tổng hợp bản hoàn chỉnh. **Tuần 10 (Buffer):** Xử lý phát sinh, diễn tập demo 15 phút & luyện phản biện hội đồng. | **Gate 5 (Cuối Tuần 10):** Hoàn chỉnh báo cáo, slide, bộ video/demo bảo vệ sẵn sàng nộp. |
 
 ---
 
@@ -49,8 +50,8 @@ Mỗi thành viên sở hữu **1 nhánh Git + 1 thư mục code + phần báo c
 
 1. **Khóa Hợp đồng Dữ liệu:** Mọi đầu vào/ra CSV tuân thủ tuyệt đối [`docs/DATA_CONTRACT.md`](DATA_CONTRACT.md) (4 bảng CSV + `BaseIncidentDetector`). Không tự ý sửa `src/common/` hoặc `configs/` khi chưa báo Leader.
 2. **Luật Git & CI:** Code trên nhánh `feat/tvX-*` của mình → chạy `pytest -v` xanh → mở **Pull Request vào `dev`** → chờ GitHub Actions CI (`verify-contracts`) xanh & Leader duyệt merge. **Không push trực tiếp lên `main` hoặc `dev`.**
-3. **Kỷ luật kiểm thử:** Mọi tính năng/sửa lỗi mới phải có unit test kèm theo trong `tests/test_tvX_*.py` và chứng minh test pass trước khi tạo PR.
-4. **Nhịp đồng bộ nhóm:** Stand-up ngắn **10 phút vào tối Thứ 4 & Chủ nhật** (3 ý: *Đã làm gì – Đang kẹt gì – 3 ngày tới xong gì*).
+3. **Kỷ luật kiểm thử (TDD):** Mọi tính năng/sửa lỗi mới phải có unit test kèm theo trong `tests/test_tvX_*.py` và chứng minh test pass trước khi tạo PR.
+4. **Nhịp đồng bộ bền sức 10 tuần:** Họp **Weekly Sync 15–20 phút tối Chủ nhật** hằng tuần (review PR & chốt tiến độ) + nhắn cập nhật nhanh 3 dòng vào **tối Thứ 4** (*Đã xong gì – Kẹt gì – 3 ngày tới xong gì*).
 
 ---
 
@@ -67,5 +68,5 @@ Mỗi thành viên sở hữu **1 nhánh Git + 1 thư mục code + phần báo c
 
 Các bạn đọc kế hoạch trên và **phản hồi trực tiếp trên GitHub Issue** theo 3 nội dung:
 - [ ] **Đăng ký / xác nhận 1 trong 4 vị trí còn lại** (`TV 1`, `TV 2`, `TV 3`, hoặc `TV 4`) kèm **Họ tên + MSSV** *(TV 5 đã do Leader Phan Thanh Tùng — `066206004656` đảm nhận)*.
-- [ ] **Góp ý điều chỉnh** (nếu có điểm nào trong phạm vi, khối lượng việc hoặc lịch 4 tuần chưa hợp lý).
+- [ ] **Góp ý điều chỉnh** (nếu có điểm nào trong phạm vi, khối lượng việc hoặc lịch **10 tuần / 5 Sprint** chưa hợp lý).
 - [ ] **Xác nhận đã cài `.venv` và chạy `pytest -v` thành công (25/25 passed)** trên máy cá nhân.
