@@ -7,7 +7,22 @@
 
 ---
 
-## 1. Tổng Quan Kiến Trúc
+## 1. Dự Án Giải Quyết Vấn Đề Gì?
+
+Hệ thống giải quyết bài toán **phát hiện sự cố nhanh – ít báo động giả** trên cao tốc Việt Nam (nơi phổ biến tình trạng xe tải chậm bám làn trái và xe lấn làn khẩn cấp) và **tự động điều tiết tốc độ từ xa bằng VSL (`100 → 80 → 60 km/h`)** để cắt giảm ùn tắc dây chuyền và ngăn tai nạn dồn toa thứ cấp.
+
+| # | Thực trạng cao tốc Việt Nam | Giải pháp của hệ thống | KPI chứng minh |
+| :-: | :--- | :--- | :--- |
+| **1** | **Phát hiện sự cố chậm:** Phụ thuộc gọi báo hoặc quan sát thủ công làm kéo dài thời gian sự cố $T_i$, khiến tổng tổn thất ùn tắc tăng theo bình phương ($L \propto T_i^2$). | Hệ thống cảm biến vòng từ dọc tuyến 5 km + **AID tự động** phát hiện bất thường trong vài chục giây, kết hợp xác nhận trực quan (CCTV Verification) theo quy trình **TIMS** trên TMC Dashboard. | Tăng **DR**, giảm **MTTD**, tối ưu **PI** |
+| **2** | **Báo động giả cao do đặc thù lái xe VN:** Thuật toán California gốc (`cal_orig`) dễ báo nhầm khi **xe tải chậm bám làn trái** tạo sóng nén (*compression wave*) hoặc **xe lấn làn khẩn cấp**. | Nâng cấp lên **California #7, #8** (lọc sóng nén) kết hợp **Học máy (RF / MLP)** khai thác thêm đặc trưng lưu lượng làn khẩn cấp (`emergency_lane_flow_vph`). | Kéo giảm mạnh **FAR**, tăng **ROC-AUC** |
+| **3** | **Tai nạn dồn toa & ùn tắc kéo dài:** Xe chạy `100 km/h` gặp đột ngột đuôi hàng xe dừng do sự cố phía trước gây phanh gấp liên hoàn và sóng ùn tắc lan ngược. | Tự động kích hoạt **VSL bậc thang (`100 → 80 → 60 km/h`)** tại thượng lưu (500 m – 1.500 m) ngay khi xác nhận sự cố để điều hòa tốc độ dòng xe từ xa. | Giảm `hard_braking_count` ($a \le -4.5\text{ m/s}^2$), `queue_length_m`, `total_delay_veh_hr` ($L$) |
+
+> [!NOTE]
+> **Vì sao sử dụng mô phỏng SUMO kết hợp dữ liệu thực địa?** Do không thể dàn dựng sự cố hay thay đổi biển báo tốc độ trên cao tốc đang khai thác, hệ thống dùng **SUMO (hiệu chuẩn thông số từ video cao tốc Việt Nam)** làm phòng thí nghiệm số khép kín để đo đạc, tối ưu thuật toán AID và kiểm chứng định lượng hiệu quả VSL an toàn trước khi ứng dụng thực tế.
+
+---
+
+## 2. Tổng Quan Kiến Trúc
 
 Hệ thống được thiết kế theo kiến trúc **Vertical Slicing (5 module độc lập)** gắn kết qua **Hợp đồng dữ liệu (`docs/DATA_CONTRACT.md`)** và **Python Interface chuẩn (`src/common/interfaces.py`)**, hỗ trợ 2 chế độ chạy:
 
@@ -24,7 +39,7 @@ Hệ thống được thiết kế theo kiến trúc **Vertical Slicing (5 modul
 
 ---
 
-## 2. Phân Công 5 Thành Viên (Nhóm Thanh Tùng)
+## 3. Phân Công 5 Thành Viên (Nhóm Thanh Tùng)
 
 | Vai trò | Nhánh Git | Thư mục sở hữu | Nhiệm vụ chính |
 | :--- | :--- | :--- | :--- |
@@ -39,7 +54,7 @@ Hệ thống được thiết kế theo kiến trúc **Vertical Slicing (5 modul
 
 ---
 
-## 3. Quickstart (Chạy Được Ngay Sau 3 Phút)
+## 4. Quickstart (Chạy Được Ngay Sau 3 Phút)
 
 ### Bước 1: Clone repo & tạo môi trường ảo Python 3.11+
 ```powershell
@@ -65,7 +80,7 @@ streamlit run src/tv5_eval_dashboard/app.py
 
 ---
 
-## 4. Tài Liệu Bắt Buộc Đọc Trước Khi Code
+## 5. Tài Liệu Bắt Buộc Đọc Trước Khi Code
 
 1. [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) — **Bản kế hoạch tổng hợp ngắn gọn** (phân công 5 TV, lộ trình 10 tuần / 5 Sprint & quy tắc nhóm).
 2. [`docs/TEAM_CHARTER_AND_KICKOFF.md`](docs/TEAM_CHARTER_AND_KICKOFF.md) — Sổ tay Leader, Agenda Kick-off, lộ trình 10 tuần & ma trận RACI chi tiết.
