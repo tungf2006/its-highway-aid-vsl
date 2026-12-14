@@ -354,7 +354,10 @@ def _build_roc_figure(
     for model_name in MODEL_ORDER:
         if model_name not in predictions:
             continue
-        fpr, tpr, auc_val = compute_roc_data(gt_df, predictions[model_name])
+        try:
+            fpr, tpr, auc_val = compute_roc_data(gt_df, predictions[model_name])
+        except ValueError:
+            continue
         label = f"{MODEL_LABELS.get(model_name, model_name)} (AUC = {auc_val:.4f})"
         fig.add_trace(
             go.Scatter(
@@ -429,15 +432,15 @@ def _build_vsl_delay_figure(vsl_df: pd.DataFrame) -> go.Figure:
     )
 
     fig.update_layout(
-        title="Độ trễ tích lũy toàn tuyến: Không VSL vs Có VSL",
+        title={"text": "Độ trễ tích lũy toàn tuyến: Không VSL vs Có VSL", "y": 0.96, "x": 0.0, "xanchor": "left"},
         paper_bgcolor="#0F172A",
         plot_bgcolor="#0B1120",
         font={"family": "Inter, sans-serif", "color": "#E2E8F0"},
         xaxis={"title": "Thời gian mô phỏng (phút)", "gridcolor": "#1E293B"},
         yaxis={"title": "Tổng độ trễ tích lũy (xe·giờ)", "gridcolor": "#1E293B"},
-        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1},
-        margin={"l": 52, "r": 30, "t": 60, "b": 46},
-        height=420,
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0.0},
+        margin={"l": 52, "r": 30, "t": 88, "b": 46},
+        height=430,
     )
     return fig
 

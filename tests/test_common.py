@@ -451,3 +451,30 @@ def test_save_mock_datasets_writes_files(tmp_path: Path) -> None:
     validate_sensor_data(pd.read_csv(sensor_path))
     validate_ground_truth(pd.read_csv(gt_path))
     validate_vsl_comparison(pd.read_csv(vsl_path))
+
+
+def test_base_detector_batch_rejects_non_finite_scores() -> None:
+    """detect_batch must reject NaN/inf detector scores rather than silently clamping to 0.0."""
+
+    class _NaNScoreDetector(BaseIncidentDetector):
+        name = "cal_8"
+
+        def reset(self) -> None:
+            pass
+
+        def detect_step(
+            self, timestamp: int, station_snapshot: dict[str, dict[str, float]]
+        ) -> list[dict[str, float | int | str]]:
+            return [
+                {
+                    "pair_id": pair_id,
+                    "alarm_state": 0,
+                    "pred_incident": 0,
+                    "score": float("nan") if pair_id == "P00" else 0.1,
+                }
+                for pair_id in PAIR_IDS
+            ]
+
+    sensor_df, _, _ = generate_mock_datasets(duration_s=60, interval_s=30, seed=42)
+    with pytest.raises(ValueError, match="finite|NaN"):
+        _NaNScoreDetector().detect_batch(sensor_df)

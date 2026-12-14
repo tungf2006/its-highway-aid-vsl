@@ -7,7 +7,7 @@ pyyaml>=6.0.1
 scikit-learn>=1.4.0
 
 # TMC Dashboard & Visualization (TV 5)
-streamlit>=1.35.0
+streamlit>=1.68.0
 plotly>=5.20.0
 
 # Testing & Quality

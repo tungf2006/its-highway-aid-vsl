@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+import math
 from typing import Any
 
 import pandas as pd
@@ -68,6 +69,11 @@ class BaseIncidentDetector(ABC):
                         else int(alarm_state == 2)
                     )
                     raw_score = float(pred["score"])
+                    if not math.isfinite(raw_score):
+                        raise ValueError(
+                            f"Detector '{self.name}' returned non-finite score {raw_score!r} "
+                            f"at scenario='{scenario_id}', t={ts_int}, pair='{pred['pair_id']}'."
+                        )
                     clamped_score = min(1.0, max(0.0, raw_score))
                     rows.append(
                         {

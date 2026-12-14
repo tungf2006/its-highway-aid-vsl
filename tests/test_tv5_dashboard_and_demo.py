@@ -5,8 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pandas as pd
-from streamlit.proto.Metric_pb2 import Metric as MetricProto
-from streamlit.testing.v1 import AppTest
+import pytest
 
 from src.common.config import PROJECT_ROOT
 from src.common.schemas import (
@@ -75,6 +74,10 @@ def test_streamlit_dashboard_renders_3_tabs_without_errors_or_deprecations(
     monkeypatch,
 ) -> None:
     """Dashboard renders 3 tabs & 7 KPI metrics cleanly without deprecated params."""
+    pytest.importorskip("streamlit", minversion="1.68.0")
+    from streamlit.proto.Metric_pb2 import Metric as MetricProto
+    from streamlit.testing.v1 import AppTest
+
     from scripts.run_pipeline_demo import main
 
     processed_dir = tmp_path / "processed"
@@ -124,6 +127,9 @@ def test_streamlit_dashboard_graceful_empty_data_warning(
     monkeypatch,
 ) -> None:
     """Dashboard must display a graceful warning with zero exceptions on empty data dirs."""
+    pytest.importorskip("streamlit", minversion="1.68.0")
+    from streamlit.testing.v1 import AppTest
+
     assert APP_PATH.is_file(), f"Streamlit app not found at {APP_PATH}"
 
     empty_processed = tmp_path / "empty_processed"
