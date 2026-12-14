@@ -1,6 +1,6 @@
 # ITS Highway AID & VSL Simulation (Nhóm Thanh Tùng)
 
-> **Đề tài:** Xây dựng hệ thống mô phỏng phát hiện sự cố giao thông bằng thuật toán California cải tiến kết hợp Học máy và tự động điều tiết tốc độ biến thiên (VSL) trên cao tốc Việt Nam bằng SUMO.
+> **Đề tài:** Phát hiện sự cố (so sánh California cải tiến và MLP) và điều tiết tốc độ VSL trên cao tốc: Từ mô phỏng SUMO đến kiểm chứng video thực tế.
 >
 > **Học phần:** Chuyên đề Hệ thống Giao thông Thông minh (ITS — `124007`, UTH)  
 > **Nhóm thực hiện:** Nhóm **Thanh Tùng** (5 thành viên) — **Tech Lead / Nhóm trưởng:** Phan Thanh Tùng (`066206004656` — phụ trách TV 5)
@@ -14,11 +14,11 @@ Hệ thống giải quyết bài toán **phát hiện sự cố nhanh – ít b�
 | # | Thực trạng cao tốc Việt Nam | Giải pháp của hệ thống | KPI chứng minh |
 | :-: | :--- | :--- | :--- |
 | **1** | **Phát hiện sự cố chậm:** Phụ thuộc gọi báo hoặc quan sát thủ công làm kéo dài thời gian sự cố $T_i$, khiến tổng tổn thất ùn tắc tăng theo bình phương ($L \propto T_i^2$). | Hệ thống cảm biến vòng từ dọc tuyến 5 km + **AID tự động** phát hiện bất thường trong vài chục giây, kết hợp xác nhận trực quan (CCTV Verification) theo quy trình **TIMS** trên TMC Dashboard. | Tăng **DR**, giảm **MTTD**, tối ưu **PI** |
-| **2** | **Báo động giả cao do đặc thù lái xe VN:** Thuật toán California gốc (`cal_orig`) dễ báo nhầm khi **xe tải chậm bám làn trái** tạo sóng nén (*compression wave*) hoặc **xe lấn làn khẩn cấp**. | Nâng cấp lên **California #7, #8** (lọc sóng nén) kết hợp **Học máy (RF / MLP)** khai thác thêm đặc trưng lưu lượng làn khẩn cấp (`emergency_lane_flow_vph`). | Kéo giảm mạnh **FAR**, tăng **ROC-AUC** |
+| **2** | **Báo động giả cao do đặc thù lái xe VN:** Thuật toán California gốc (`cal_orig`) dễ báo nhầm khi **xe tải chậm bám làn trái** tạo sóng nén (*compression wave*) hoặc **xe lấn làn khẩn cấp**. | Nâng cấp lên **California #7, #8** (lọc sóng nén) và chạy song song đối chứng với **MLP (Mạng nơ-ron đa tầng)** khai thác thêm đặc trưng lưu lượng làn khẩn cấp (`emergency_lane_flow_vph`). | Kéo giảm mạnh **FAR**, tăng **ROC-AUC** |
 | **3** | **Tai nạn dồn toa & ùn tắc kéo dài:** Xe chạy `100 km/h` gặp đột ngột đuôi hàng xe dừng do sự cố phía trước gây phanh gấp liên hoàn và sóng ùn tắc lan ngược. | Tự động kích hoạt **VSL bậc thang (`100 → 80 → 60 km/h`)** tại thượng lưu (500 m – 1.500 m) ngay khi xác nhận sự cố để điều hòa tốc độ dòng xe từ xa. | Giảm `hard_braking_count` ($a \le -4.5\text{ m/s}^2$), `queue_length_m`, `total_delay_veh_hr` ($L$) |
 
 > [!NOTE]
-> **Vì sao sử dụng mô phỏng SUMO kết hợp dữ liệu thực địa?** Do không thể dàn dựng sự cố hay thay đổi biển báo tốc độ trên cao tốc đang khai thác, hệ thống dùng **SUMO (hiệu chuẩn thông số từ video cao tốc Việt Nam)** làm phòng thí nghiệm số khép kín để đo đạc, tối ưu thuật toán AID và kiểm chứng định lượng hiệu quả VSL an toàn trước khi ứng dụng thực tế.
+> **Vì sao đi từ mô phỏng SUMO đến kiểm chứng video thực tế (*Sim-to-Real*)?** Do không thể dàn dựng sự cố hay thay đổi biển báo tốc độ trực tiếp trên cao tốc đang khai thác, hệ thống dùng **SUMO** làm phòng thí nghiệm số vòng kín (*closed-loop*) để tối ưu **California cải tiến**, huấn luyện **MLP** và kiểm chứng định lượng hiệu quả **VSL**; sau đó trích xuất dữ liệu vòng dò ảo (*Virtual Loop*) từ **video CCTV cao tốc thật** để kiểm chứng khả năng phát hiện sự cố và xuất khuyến nghị VSL ngoài thực tế.
 
 ---
 

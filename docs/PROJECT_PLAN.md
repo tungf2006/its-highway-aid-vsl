@@ -1,6 +1,6 @@
 # Kế Hoạch Triển Khai Đồ Án ITS — Nhóm Thanh Tùng
 
-> **Đề tài:** Xây dựng hệ thống mô phỏng phát hiện sự cố giao thông bằng thuật toán California cải tiến kết hợp Học máy và tự động điều tiết tốc độ biến thiên (VSL) trên cao tốc Việt Nam bằng SUMO  
+> **Đề tài:** Phát hiện sự cố (so sánh California cải tiến và MLP) và điều tiết tốc độ VSL trên cao tốc: Từ mô phỏng SUMO đến kiểm chứng video thực tế  
 > **Học phần:** Chuyên đề Hệ thống Giao thông Thông minh (ITS — `124007`, UTH)  
 > **Nhóm trưởng (Tech Lead):** Phan Thanh Tùng — **MSSV:** `066206004656` (Phụ trách **TV 5**) — **Quy mô:** 5 thành viên (`TV 1` → `TV 5`)  
 > **Repository:** https://github.com/tungf2006/its-highway-aid-vsl
@@ -11,9 +11,10 @@
 
 - **Môi trường mô phỏng:** Đoạn cao tốc Việt Nam dài `6 km` (`500 m` warm-up + **`5 km` đoạn nghiên cứu chính** + `500 m` thoát biên), chia thành **12 đoạn 500 m (`seg_00..seg_11`)**, mặt cắt **3 làn chính + 1 làn khẩn cấp**, đặt **11 trạm cảm biến vòng từ E1 (`S00..S10`)** lấy mẫu mỗi **30 giây**.
 - **Điểm nhấn thực tế Việt Nam:** So sánh hành vi lái chuẩn (`vn_standard`) vs. ý thức kém (`vn_bad`: xe tải chạy chậm bám làn trái gây **sóng nén**, xe vi phạm **lấn làn khẩn cấp** khi ùn tắc, chuyển làn gắt `lcPushy`).
-- **2 chế độ vận hành gắn kết qua 1 Interface chuẩn (`BaseIncidentDetector`):**
-  1. **Offline Benchmark:** Đánh giá công bằng 5 mô hình (**California Gốc, #7, #8, Random Forest, MLP**) trên cùng bộ dữ liệu CSV (`DR, FAR, MTTD, PI, ROC-AUC`).
-  2. **Closed-loop TraCI VSL:** Kết nối trực tiếp SUMO ↔ Detector ↔ VSL Controller (`100 → 80 → 60 km/h`, giảm tối đa `-20 km/h`/bước, giữ tối thiểu `60s`) để đo mức giảm độ trễ, hàng chờ và số lượt phanh gấp.
+- **3 luồng vận hành gắn kết qua 1 Interface chuẩn (`BaseIncidentDetector`):**
+  1. **Offline Benchmark (SUMO):** So sánh song song **California Gốc, #7, #8** và **MLP** (kèm RF tham khảo) trên cùng bộ dữ liệu CSV (`DR, FAR, MTTD, PI, ROC-AUC`).
+  2. **Closed-loop TraCI VSL (SUMO):** Kết nối trực tiếp SUMO ↔ Detector ↔ VSL Controller (`100 → 80 → 60 km/h`, giảm tối đa `-20 km/h`/bước, giữ tối thiểu `60s`) để đo mức giảm độ trễ, hàng chờ và số lượt phanh gấp.
+  3. **Kiểm chứng Sim-to-Real (Video CCTV thực tế):** Trích xuất `sensor_data.csv` qua 2 vùng dò ảo (*Virtual Loops*) từ 2–3 clip CCTV cố định trên cao tốc thật → chạy chính cặp mô hình **California cải tiến vs. MLP** đã tối ưu từ SUMO để đối chứng thực tế và xuất khuyến nghị VSL.
 - **Hiện trạng Sprint 0 (Đã xong sẵn cho cả nhóm):** Khung code chạy thật cho cả 5 module + Mock Data (không cần chờ SUMO) + **25/25 unit tests TDD xanh** + 6 sơ đồ thiết kế (`.drawio` & Mermaid) + Branch Protection & GitHub Actions CI.
 
 ---

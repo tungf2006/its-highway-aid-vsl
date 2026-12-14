@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import deque
+import json
+from pathlib import Path
 from typing import Any
 
 from src.common.config import PAIR_IDS, STATION_PAIRS, load_config
@@ -155,6 +157,31 @@ class California7Detector(BaseIncidentDetector):
         self._tentative_count = {pair_id: 0 for pair_id in PAIR_IDS}
         self._state = {pair_id: 0 for pair_id in PAIR_IDS}
 
+    def save_thresholds(self, path: str | Path) -> Path:
+        """Persist tuned California #7 thresholds to JSON for Sim-to-Real inference."""
+        out = Path(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "model_name": self.name,
+            "t1": self.t1,
+            "t2": self.t2,
+            "t3": self.t3,
+            "persistence_steps": self.persistence_steps,
+        }
+        out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        return out
+
+    @classmethod
+    def load_thresholds(cls, path: str | Path) -> California7Detector:
+        """Restore a California7Detector from a saved JSON threshold file."""
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        return cls(
+            t1=payload["t1"],
+            t2=payload["t2"],
+            t3=payload["t3"],
+            persistence_steps=payload["persistence_steps"],
+        )
+
     def detect_step(
         self,
         timestamp: int,
@@ -244,6 +271,37 @@ class California8Detector(BaseIncidentDetector):
         self._suppress_timer = {pair_id: 0 for pair_id in PAIR_IDS}
         self._tentative_count = {pair_id: 0 for pair_id in PAIR_IDS}
         self._state = {pair_id: 0 for pair_id in PAIR_IDS}
+
+    def save_thresholds(self, path: str | Path) -> Path:
+        """Persist tuned California #8 thresholds to JSON for Sim-to-Real inference."""
+        out = Path(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "model_name": self.name,
+            "t1": self.t1,
+            "t2": self.t2,
+            "t3": self.t3,
+            "t4": self.t4,
+            "t5": self.t5,
+            "persistence_steps": self.persistence_steps,
+            "suppression_steps": self.suppression_steps,
+        }
+        out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        return out
+
+    @classmethod
+    def load_thresholds(cls, path: str | Path) -> California8Detector:
+        """Restore a California8Detector from a saved JSON threshold file."""
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        return cls(
+            t1=payload["t1"],
+            t2=payload["t2"],
+            t3=payload["t3"],
+            t4=payload["t4"],
+            t5=payload["t5"],
+            persistence_steps=payload["persistence_steps"],
+            suppression_steps=payload["suppression_steps"],
+        )
 
     def detect_step(
         self,

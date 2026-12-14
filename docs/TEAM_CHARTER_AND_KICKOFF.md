@@ -39,10 +39,10 @@
 | Module | Phụ trách (Điền tên) | Đầu vào | Đầu ra bắt buộc (Deliverables) | Mục báo cáo / Slide đảm nhận |
 | :--- | :--- | :--- | :--- | :--- |
 | **TV 1** | *(Điền tên)* | `highway_config.yaml` | Mạng SUMO 6 km (5 km chính, 3+1 làn), 2 profile hành vi VN, 12 kịch bản chạy ổn định + metadata sự cố | Chương Cơ sở mô phỏng SUMO & đặc trưng cao tốc VN |
-| **TV 2** | *(Điền tên)* | E1 XML từ TV 1 | `parser.py`, `noise_injector.py` (3 mức nhiễu), `ground_truth.py` → xuất `sensor_data.csv` & `ground_truth.csv` chuẩn Schema | Chương Thu thập dữ liệu cảm biến vòng từ & xử lý nhiễu |
-| **TV 3** | *(Điền tên)* | `sensor_data.csv` | California Gốc, #7, #8 kế thừa `BaseIncidentDetector` + Grid Search tối ưu `(T1, T2, T3)` → `predictions_cal_*.csv` | Chương Thuật toán AID họ California & chống sóng nén |
-| **TV 4** | *(Điền tên & MSSV)* | `sensor_data.csv` + SUMO TraCI | ML Benchmark (`RF`, `MLP`) → `predictions_rf/mlp.csv` + VSL Controller (`100→80→60 km/h`) → `vsl_comparison.csv` | Chương Học máy đối chứng & Điều khiển tốc độ biến thiên VSL |
-| **TV 5** | **Phan Thanh Tùng** (`066206004656`) *(Leader)* | `ground_truth.csv`, `predictions_*.csv`, `vsl_comparison.csv` | Bộ tính `DR, FAR, MTTD, PI, ROC/AUC` + Dashboard Streamlit TMC hoàn chỉnh (bản đồ 5 km, VSL, Replay) | Chương Đánh giá thực nghiệm, phân tích kết quả & Demo TMC |
+| **TV 2** | *(Điền tên)* | E1 XML từ TV 1 + 2–3 clip CCTV thật | `parser.py`, `noise_injector.py` (3 mức nhiễu), `ground_truth.py` → `sensor_data.csv` & `ground_truth.csv`; **thêm `video_virtual_loop.py`** (YOLOv8n + ByteTrack + 2 vùng dò ảo) xuất `video_sensor_data.csv` chuẩn Schema | Chương Thu thập dữ liệu cảm biến vòng từ, xử lý nhiễu & Vòng dò ảo CCTV |
+| **TV 3** | *(Điền tên)* | `sensor_data.csv` | California Gốc, #7, #8 kế thừa `BaseIncidentDetector` + Grid Search tối ưu `(T1..T5)` + lưu bộ ngưỡng tối ưu (JSON) để kiểm chứng Sim-to-Real → `predictions_cal_*.csv` | Chương Thuật toán AID họ California & chống sóng nén |
+| **TV 4** | *(Điền tên & MSSV)* | `sensor_data.csv` + SUMO TraCI | Đối chứng chính **MLP** (kèm RF tham khảo) + cơ chế `save/load` model (`joblib`) cho Sim-to-Real → `predictions_mlp.csv`; VSL Controller (`100→80→60 km/h`) → `vsl_comparison.csv` | Chương Mô hình MLP đối chứng & Điều khiển tốc độ biến thiên VSL |
+| **TV 5** | **Phan Thanh Tùng** (`066206004656`) *(Leader)* | `ground_truth.csv`, `predictions_*.csv`, `vsl_comparison.csv`, `video_sensor_data.csv` | Bộ tính `DR, FAR, MTTD, PI, ROC/AUC` + Dashboard Streamlit TMC hoàn chỉnh (bản đồ 5 km, VSL, Replay & **Tab Sim-to-Real Video Verification**) | Chương Đánh giá thực nghiệm (SUMO + Sim-to-Real) & Demo TMC |
 
 ### Ma trận RACI (Ai làm — Ai chịu trách nhiệm cuối)
 - **R (Responsible — Làm trực tiếp):** TV phụ trách đúng thư mục `src/tvX_*/`.
@@ -72,9 +72,10 @@
   - TV 4 huấn luyện RF & MLP (tách theo `scenario_id`, chống data leakage) + phân tích **Feature Importance** chứng minh giá trị đặc trưng `emergency_lane_flow_vph` VN.
   - **Gate 3 (Cuối Tuần 6):** Chốt bảng đối chứng thật (`DR, FAR, MTTD, PI, ROC`, Confusion Matrix) giữa 5 mô hình AID.
 
-- **Sprint 4 — Tuần 7–8 (Closed-loop TraCI VSL & Hoàn Thiện TMC Dashboard):**
-  - TV 4 + TV 1 ghép `California #8` & `RF/MLP` vào vòng lặp TraCI kích hoạt VSL (`100 → 80 → 60 km/h`), chạy cặp `No-VSL` vs `VSL` cùng seed → xuất `vsl_comparison.csv` thật.
-  - TV 5 (**Phan Thanh Tùng**) nạp toàn bộ dữ liệu thật vào Streamlit Dashboard TMC, hoàn thiện **Auto-Play Replay**, so sánh `vn_standard` vs `vn_bad` và xuất hình chất lượng cao.
+- **Sprint 4 — Tuần 7–8 (Closed-loop TraCI VSL, Kiểm Chứng Video Sim-to-Real & TMC Dashboard):**
+  - TV 4 + TV 1 ghép `California #8` & `MLP` vào vòng lặp TraCI kích hoạt VSL (`100 → 80 → 60 km/h`), chạy cặp `No-VSL` vs `VSL` cùng seed → xuất `vsl_comparison.csv` thật.
+  - TV 2 chạy `video_virtual_loop.py` trên 2–3 clip CCTV cao tốc cố định → xuất `video_sensor_data.csv`; TV 3 & TV 4 nạp bộ ngưỡng `Cal #8` & model `MLP` đã tối ưu từ SUMO chạy đối chứng Sim-to-Real.
+  - TV 5 (**Phan Thanh Tùng**) nạp toàn bộ dữ liệu thật vào Streamlit Dashboard TMC, hoàn thiện **Auto-Play Replay**, so sánh `vn_standard` vs `vn_bad`, **Tab Sim-to-Real Video Verification** (kèm Khuyến nghị VSL) và xuất hình chất lượng cao.
   - **Gate 4 — Code Freeze (Cuối Tuần 8):** Đóng băng tính năng, merge vào `main`.
 
 - **Sprint 5 — Tuần 9–10 (Báo Cáo, Slide, Tuần Buffer & Diễn Tập Bảo Vệ):**

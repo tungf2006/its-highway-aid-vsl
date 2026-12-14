@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from collections import deque
+from pathlib import Path
 from typing import Any
 
+import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
@@ -34,7 +36,7 @@ class MLIncidentDetector(BaseIncidentDetector):
 
     def __init__(
         self,
-        model_type: str = "rf",
+        model_type: str = "mlp",
         threshold: float = 0.5,
         persistence_steps: int = 2,
         random_state: int = 42,
@@ -201,6 +203,37 @@ class MLIncidentDetector(BaseIncidentDetector):
             )
 
         return results
+
+    def save(self, path: str | Path) -> Path:
+        """Persist a fitted MLIncidentDetector (MLP or RF) via joblib for Sim-to-Real inference."""
+        if not self._is_fitted or self._model is None:
+            raise RuntimeError("Cannot save an unfitted MLIncidentDetector; call fit() first.")
+        out = Path(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        bundle = {
+            "model_type": self.model_type,
+            "threshold": self.threshold,
+            "persistence_steps": self.persistence_steps,
+            "random_state": self.random_state,
+            "estimator": self._model,
+        }
+        joblib.dump(bundle, out)
+        return out
+
+    @classmethod
+    def load(cls, path: str | Path) -> MLIncidentDetector:
+        """Load a previously saved MLIncidentDetector bundle and reset online states."""
+        bundle = joblib.load(Path(path))
+        detector = cls(
+            model_type=bundle["model_type"],
+            threshold=bundle["threshold"],
+            persistence_steps=bundle["persistence_steps"],
+            random_state=bundle["random_state"],
+        )
+        detector._model = bundle["estimator"]
+        detector._is_fitted = True
+        detector.reset()
+        return detector
 
 
 def evaluate_leave_one_scenario_out(

@@ -1,6 +1,6 @@
 # Tài Liệu Thiết Kế Kiến Trúc & Logic Hệ Thống (System Architecture & Design)
 
-> **Dự án:** Hệ thống Mô phỏng Phát hiện Sự cố Giao thông (California + ML) & Điều tiết Tốc độ Biến thiên (VSL) trên Cao tốc Việt Nam bằng SUMO  
+> **Đề tài:** Phát hiện sự cố (so sánh California cải tiến và MLP) và điều tiết tốc độ VSL trên cao tốc: Từ mô phỏng SUMO đến kiểm chứng video thực tế  
 > **Nhóm thực hiện:** Nhóm **Thanh Tùng** — **Tech Lead:** Phan Thanh Tùng  
 > **Bộ file chỉnh sửa trực tiếp (`.drawio`):** Nằm trong thư mục [`docs/diagrams/`](diagrams/) — mở bằng [app.diagrams.net](https://app.diagrams.net) hoặc VS Code Draw.io Extension để chỉnh tay và xuất ảnh PNG/SVG độ phân giải cao chèn báo cáo Word.
 
