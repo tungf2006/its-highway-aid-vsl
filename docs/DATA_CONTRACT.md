@@ -81,7 +81,7 @@ Ghi nhận cặp kịch bản chạy Closed-loop TraCI cùng `random_seed` giữ
 
 ## 5. Quy Ước Công Thức Đánh Giá (TV 5)
 
-- **Detection Rate (DR — cấp vụ sự cố):** Tỷ lệ số `incident_id` có ít nhất 1 báo động `pred_incident == 1` trong khoảng `[incident_start_t, incident_end_t]` tại đúng `pair_id` (hoặc trạm thượng lưu kế cận khi hàng chờ lan ngược).
+- **Detection Rate (DR — cấp vụ sự cố):** Tỷ lệ số `incident_id` có ít nhất 1 báo động `pred_incident == 1` trong khoảng `[incident_start_t, incident_end_t]` tại đúng `pair_id` của sự cố *(Exact Pair Match — đã chốt cùng Design Spec 2026-12-14)*.
 - **False Alarm Rate (FAR — cấp khoảng thời gian):** Tỷ lệ bản ghi có `pred_incident == 1` trên tổng số bản ghi có `is_incident == 0`.
 - **Mean Time To Detect (MTTD — giây):** Trung bình độ trễ $(t_{\text{first\_alarm}} - t_{\text{incident\_start}})$ trên các sự cố được phát hiện đúng.
 - **Performance Index (PI):** $PI = \left(\frac{100 - DR}{100}\right)^n \cdot FAR^p \cdot MTTD^q$ (càng nhỏ càng tốt).
