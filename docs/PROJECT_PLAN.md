@@ -2,7 +2,7 @@
 
 > **Đề tài:** Xây dựng hệ thống mô phỏng phát hiện sự cố giao thông bằng thuật toán California cải tiến kết hợp Học máy và tự động điều tiết tốc độ biến thiên (VSL) trên cao tốc Việt Nam bằng SUMO  
 > **Học phần:** Chuyên đề Hệ thống Giao thông Thông minh (ITS — `124007`, UTH)  
-> **Nhóm trưởng (Tech Lead):** Phan Thanh Tùng — **Quy mô:** 5 thành viên (`TV 1` → `TV 5`)  
+> **Nhóm trưởng (Tech Lead):** Phan Thanh Tùng — **MSSV:** `066206004656` (Phụ trách **TV 5**) — **Quy mô:** 5 thành viên (`TV 1` → `TV 5`)  
 > **Repository:** https://github.com/tungf2006/its-highway-aid-vsl
 
 ---
@@ -28,9 +28,9 @@ Mỗi thành viên sở hữu **1 nhánh Git + 1 thư mục code + phần báo c
 | **TV 2** | *(Chốt tên)* | `feat/tv2-sensor-pipeline` | `src/tv2_sensor_pipeline/` | Xử lý toàn bộ E1 XML thật của TV 1 → xuất `sensor_data.csv` & `ground_truth.csv` (kèm nhãn sóng nén `wave_events`); thử nghiệm **3 mức nhiễu cảm biến** (thấp/trung bình/cao) & đánh giá phương pháp bù dữ liệu mất gói. |
 | **TV 3** | *(Chốt tên)* | `feat/tv3-california-aid` | `src/tv3_california/` | Kiểm chứng California Gốc, #7, #8 trên dữ liệu SUMO thật; chạy **Grid Search** tối ưu ngưỡng `(T1, T2, T3, T4, T5)` cho cao tốc VN; phân tích sâu hiệu quả khử báo giả (#7) & chống sóng nén xe tải chậm (#8). |
 | **TV 4** | *(Chốt tên)* | `feat/tv4-ml-vsl` | `src/tv4_ml_vsl/` | Tối ưu mô hình **RF & MLP** đối chứng với California (tách Train/Test theo `scenario_id`, cấm rò rỉ dữ liệu); ghép **vòng lặp Closed-loop TraCI VSL** thật vào SUMO đo so sánh `No-VSL` vs. `VSL` → xuất `vsl_comparison.csv`. |
-| **TV 5** | *(Chốt tên)* | `feat/tv5-eval-dashboard` | `src/tv5_eval_dashboard/` | Tổng hợp đánh giá `DR, FAR, MTTD, PI, ROC/AUC` cho toàn bộ thực nghiệm thật; nâng cấp **Streamlit TMC Dashboard** (bản đồ 5 km, biển báo VSL, chế độ Replay, so sánh hành vi VN & hiệu quả VSL) + xuất biểu đồ chuẩn cho báo cáo. |
+| **TV 5** | **Phan Thanh Tùng** (`066206004656`) *(Leader)* | `feat/tv5-eval-dashboard` | `src/tv5_eval_dashboard/` | Tổng hợp đánh giá `DR, FAR, MTTD, PI, ROC/AUC` cho toàn bộ thực nghiệm thật; nâng cấp **Streamlit TMC Dashboard** (bản đồ 5 km, biển báo VSL, chế độ Replay, so sánh hành vi VN & hiệu quả VSL) + xuất biểu đồ chuẩn cho báo cáo. |
 
-> **Vai trò Tech Lead (Phan Thanh Tùng):** Giữ chuẩn `src/common/` & `configs/highway_config.yaml`, review mọi Pull Request vào `dev`/`main`, kiểm soát tiến độ 4 mốc kiểm soát (Gate 1–4) và trực tiếp phụ trách 1 trong 5 module trên.
+> **Vai trò Tech Lead — Phan Thanh Tùng (`066206004656`):** Giữ chuẩn `src/common/` & `configs/highway_config.yaml`, review mọi Pull Request vào `dev`/`main`, kiểm soát tiến độ 4 mốc kiểm soát (Gate 1–4) và trực tiếp phụ trách **TV 5 (Evaluation & TMC Dashboard)**.
 
 ---
 
@@ -66,6 +66,6 @@ Mỗi thành viên sở hữu **1 nhánh Git + 1 thư mục code + phần báo c
 ## 6. Mời 4 Thành Viên Xem & Đánh Giá Kế Hoạch
 
 Các bạn đọc kế hoạch trên và **phản hồi trực tiếp trên GitHub Issue** theo 3 nội dung:
-- [ ] **Đăng ký / xác nhận vị trí** (`TV 1`, `TV 2`, `TV 3`, `TV 4`, hoặc `TV 5`).
+- [ ] **Đăng ký / xác nhận 1 trong 4 vị trí còn lại** (`TV 1`, `TV 2`, `TV 3`, hoặc `TV 4`) kèm **Họ tên + MSSV** *(TV 5 đã do Leader Phan Thanh Tùng — `066206004656` đảm nhận)*.
 - [ ] **Góp ý điều chỉnh** (nếu có điểm nào trong phạm vi, khối lượng việc hoặc lịch 4 tuần chưa hợp lý).
 - [ ] **Xác nhận đã cài `.venv` và chạy `pytest -v` thành công (25/25 passed)** trên máy cá nhân.
