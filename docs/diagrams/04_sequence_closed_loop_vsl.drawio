@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mxfile host="drawio" version="26.0.0">
   <diagram id="d1" name="04 - Sequence Closed-loop TraCI VSL">
-    <mxGraphModel dx="1422" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1560" pageHeight="960" math="0" shadow="0">
+    <mxGraphModel dx="1422" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1560" pageHeight="1040" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -15,7 +15,7 @@
         <mxCell id="4" value="" style="endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#94a3b8;strokeWidth=1.5;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="140" y="154" as="sourcePoint" />
-            <mxPoint x="140" y="920" as="targetPoint" />
+            <mxPoint x="140" y="995" as="targetPoint" />
           </mxGeometry>
         </mxCell>
 
@@ -25,7 +25,7 @@
         <mxCell id="6" value="" style="endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#94a3b8;strokeWidth=1.5;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="395" y="154" as="sourcePoint" />
-            <mxPoint x="395" y="920" as="targetPoint" />
+            <mxPoint x="395" y="995" as="targetPoint" />
           </mxGeometry>
         </mxCell>
 
@@ -35,7 +35,7 @@
         <mxCell id="8" value="" style="endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#94a3b8;strokeWidth=1.5;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="650" y="154" as="sourcePoint" />
-            <mxPoint x="650" y="920" as="targetPoint" />
+            <mxPoint x="650" y="995" as="targetPoint" />
           </mxGeometry>
         </mxCell>
 
@@ -45,7 +45,7 @@
         <mxCell id="10" value="" style="endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#94a3b8;strokeWidth=1.5;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="905" y="154" as="sourcePoint" />
-            <mxPoint x="905" y="920" as="targetPoint" />
+            <mxPoint x="905" y="995" as="targetPoint" />
           </mxGeometry>
         </mxCell>
 
@@ -55,7 +55,7 @@
         <mxCell id="12" value="" style="endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#94a3b8;strokeWidth=1.5;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="1165" y="154" as="sourcePoint" />
-            <mxPoint x="1165" y="920" as="targetPoint" />
+            <mxPoint x="1165" y="995" as="targetPoint" />
           </mxGeometry>
         </mxCell>
 
@@ -65,93 +65,105 @@
         <mxCell id="14" value="" style="endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#94a3b8;strokeWidth=1.5;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="1425" y="154" as="sourcePoint" />
-            <mxPoint x="1425" y="920" as="targetPoint" />
+            <mxPoint x="1425" y="995" as="targetPoint" />
           </mxGeometry>
         </mxCell>
 
         <mxCell id="15" value="loop [Mỗi giây mô phỏng t = 0 .. total_steps-1]" style="shape=umlFrame;whiteSpace=wrap;html=1;width=290;height=24;fillColor=none;strokeColor=#0284c7;strokeWidth=1.6;fontColor=#0369a1;fontStyle=1;fontSize=11;fontFamily=Inter;pointerEvents=0;" vertex="1" parent="1">
-          <mxGeometry x="50" y="218" width="1450" height="635" as="geometry" />
+          <mxGeometry x="50" y="295" width="1450" height="635" as="geometry" />
         </mxCell>
         <mxCell id="16" value="opt [Chu kỳ điều khiển 30s: sim_t % 30 == 0]" style="shape=umlFrame;whiteSpace=wrap;html=1;width=310;height=24;fillColor=none;strokeColor=#7e22ce;strokeWidth=1.5;dashed=1;fontColor=#6b21a8;fontStyle=1;fontSize=11;fontFamily=Inter;pointerEvents=0;" vertex="1" parent="15">
           <mxGeometry x="25" y="190" width="1400" height="425" as="geometry" />
         </mxCell>
 
-        <mxCell id="17" value="1. traci.start([&quot;sumo&quot;, &quot;-c&quot;, &quot;highway.sumocfg&quot;]) &amp; detector.reset() &amp; controller.reset()" style="endArrow=classic;endFill=1;strokeColor=#1e293b;strokeWidth=1.6;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
+        <mxCell id="17" value="1a. traci.start([&quot;sumo&quot;, &quot;-c&quot;, &quot;highway.sumocfg&quot;])" style="endArrow=classic;endFill=1;strokeColor=#1e293b;strokeWidth=1.6;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="140" y="185" as="sourcePoint" />
-            <mxPoint x="395" y="185" as="targetPoint" />
+            <mxPoint x="140" y="182" as="sourcePoint" />
+            <mxPoint x="395" y="182" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="30" value="1b. detector.reset()" style="endArrow=classic;endFill=1;strokeColor=#7e22ce;strokeWidth=1.6;fontFamily=Inter;fontSize=11;fontColor=#581c87;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="140" y="220" as="sourcePoint" />
+            <mxPoint x="905" y="220" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="31" value="1c. controller.reset()" style="endArrow=classic;endFill=1;strokeColor=#9333ea;strokeWidth=1.6;fontFamily=Inter;fontSize=11;fontColor=#581c87;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="140" y="258" as="sourcePoint" />
+            <mxPoint x="1165" y="258" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="18" value="2. t == start_t: add() + moveTo(seg_05_1/2) + setSpeedMode(0) + setLaneChangeMode(0) + setSpeed(0)" style="endArrow=classic;endFill=1;strokeColor=#dc2626;strokeWidth=1.6;fontFamily=Inter;fontSize=11;fontColor=#7f1d1d;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="140" y="266" as="sourcePoint" />
-            <mxPoint x="395" y="266" as="targetPoint" />
+            <mxPoint x="140" y="343" as="sourcePoint" />
+            <mxPoint x="395" y="343" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="28" value="3. t == end_t: if veh_id in getIDList() → vehicle.remove(veh_id)" style="endArrow=classic;endFill=1;strokeColor=#059669;strokeWidth=1.6;fontFamily=Inter;fontSize=11;fontColor=#064e3b;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="140" y="312" as="sourcePoint" />
-            <mxPoint x="395" y="312" as="targetPoint" />
+            <mxPoint x="140" y="389" as="sourcePoint" />
+            <mxPoint x="395" y="389" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="19" value="4. traci.simulationStep() → cộng dồn total_delay_veh_hr &amp; đếm phanh gấp (a &lt;= -4.5 m/s²)" style="endArrow=open;endFill=0;dashed=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="395" y="362" as="sourcePoint" />
-            <mxPoint x="140" y="362" as="targetPoint" />
+            <mxPoint x="395" y="439" as="sourcePoint" />
+            <mxPoint x="140" y="439" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="20" value="5. Đọc seg_01..seg_11 (speed, occ, veh, halting) + làn L0" style="endArrow=classic;endFill=1;strokeColor=#1e293b;strokeWidth=1.6;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="140" y="460" as="sourcePoint" />
-            <mxPoint x="650" y="460" as="targetPoint" />
+            <mxPoint x="140" y="537" as="sourcePoint" />
+            <mxPoint x="650" y="537" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="21" value="6. station_snapshot[S00..S10] &amp; queue_lengths" style="endArrow=open;endFill=0;dashed=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="650" y="505" as="sourcePoint" />
-            <mxPoint x="140" y="505" as="targetPoint" />
+            <mxPoint x="650" y="582" as="sourcePoint" />
+            <mxPoint x="140" y="582" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="22" value="7. detect_step(sim_t, station_snapshot)" style="endArrow=classic;endFill=1;strokeColor=#1e293b;strokeWidth=1.6;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="140" y="555" as="sourcePoint" />
-            <mxPoint x="905" y="555" as="targetPoint" />
+            <mxPoint x="140" y="632" as="sourcePoint" />
+            <mxPoint x="905" y="632" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="23" value="8. pair_alarms[P00..P09] (alarm_state=0|1|2, pred_incident, score)" style="endArrow=open;endFill=0;dashed=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="905" y="600" as="sourcePoint" />
-            <mxPoint x="140" y="600" as="targetPoint" />
+            <mxPoint x="905" y="677" as="sourcePoint" />
+            <mxPoint x="140" y="677" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="24" value="9. compute_speed_limits(sim_t, pair_alarms, snapshot) [khi vsl_enabled=True]" style="endArrow=classic;endFill=1;strokeColor=#1e293b;strokeWidth=1.6;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="140" y="655" as="sourcePoint" />
-            <mxPoint x="1165" y="655" as="targetPoint" />
+            <mxPoint x="140" y="732" as="sourcePoint" />
+            <mxPoint x="1165" y="732" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="25" value="10. speed_limits[S00..S10] (60/80/100 km/h, max -20 km/h/bước, hold=2)" style="endArrow=open;endFill=0;dashed=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1165" y="700" as="sourcePoint" />
-            <mxPoint x="140" y="700" as="targetPoint" />
+            <mxPoint x="1165" y="777" as="sourcePoint" />
+            <mxPoint x="140" y="777" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="26" value="11. traci.edge.setMaxSpeed(station_to_vsl_edge(sid), v_limit / 3.6)" style="endArrow=classic;endFill=1;strokeColor=#9333ea;strokeWidth=2;fontFamily=Inter;fontSize=11;fontColor=#581c87;labelBackgroundColor=#faf5ff;html=1;" edge="1" parent="1">
+        <mxCell id="26" value="11. traci.edge.setMaxSpeed(station_to_vsl_edge(sid), v_limit / 3.6) [khi vsl_enabled=True]" style="endArrow=classic;endFill=1;strokeColor=#9333ea;strokeWidth=2;fontFamily=Inter;fontSize=11;fontColor=#581c87;labelBackgroundColor=#faf5ff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="140" y="750" as="sourcePoint" />
-            <mxPoint x="395" y="750" as="targetPoint" />
+            <mxPoint x="140" y="827" as="sourcePoint" />
+            <mxPoint x="395" y="827" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="27" value="12. validate_vsl_comparison() &amp; ghi (vsl_enabled, sim_t, S00..S10, posted_speed, total_delay, hb)" style="endArrow=classic;endFill=1;strokeColor=#ea580c;strokeWidth=1.8;fontFamily=Inter;fontSize=11;fontColor=#7c2d12;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="140" y="800" as="sourcePoint" />
-            <mxPoint x="1425" y="800" as="targetPoint" />
+            <mxPoint x="140" y="877" as="sourcePoint" />
+            <mxPoint x="1425" y="877" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="29" value="13. traci.close() — Hoàn tất &amp; xuất vsl_comparison.csv" style="endArrow=classic;endFill=1;strokeColor=#1e293b;strokeWidth=1.8;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;html=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="140" y="885" as="sourcePoint" />
-            <mxPoint x="395" y="885" as="targetPoint" />
+            <mxPoint x="140" y="962" as="sourcePoint" />
+            <mxPoint x="395" y="962" as="targetPoint" />
           </mxGeometry>
         </mxCell>
       </root>

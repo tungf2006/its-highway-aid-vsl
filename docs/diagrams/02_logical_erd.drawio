@@ -199,7 +199,7 @@
         <mxCell id="61" value="1 : N (gán nhãn pair_id)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.8;startArrow=ERone;startFill=0;endArrow=ERzeroToMany;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="3" target="21">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="62" value="2 : 1 (ghép cặp S_k, S_k+1)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.8;startArrow=ERone;startFill=0;endArrow=ERzeroToMany;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="11" target="21">
+        <mxCell id="62" value="1 : 1..2 (trạm S_k thuộc cặp P_{k-1}, P_k)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.8;startArrow=ERone;startFill=0;endArrow=ERzeroToMany;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="11" target="21">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="63" value="1 : 5 models (đối chiếu DR/FAR)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.8;startArrow=ERone;startFill=0;endArrow=ERzeroToMany;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="21" target="33">

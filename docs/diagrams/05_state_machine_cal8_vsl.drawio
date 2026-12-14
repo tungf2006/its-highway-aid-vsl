@@ -35,6 +35,14 @@
         <mxCell id="10" value="Sóng nén tăng vọt hạ lưu (OCC_down &gt;= T5 &amp; DOCCTD &lt;= -T4)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#d97706;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#78350f;labelBackgroundColor=#ffffff;" edge="1" parent="3" source="5" target="6">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
+        <mxCell id="28" value="_suppress_timer &gt; 0 [timer -= 1, giữ alarm=0]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#d97706;strokeWidth=1.5;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=10;fontColor=#78350f;labelBackgroundColor=#ffffff;" edge="1" parent="3" source="6" target="6">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="220" y="405" />
+              <mxPoint x="335" y="405" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
         <mxCell id="11" value="_suppress_timer == 0 (hết 5 phút)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#64748b;strokeWidth=1.6;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="3" source="6" target="5">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
@@ -105,6 +113,14 @@
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="965" y="140" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="29" value="Target == 100 &amp; _hold_counters &lt; 2 (Giữ 60s)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#d97706;strokeWidth=1.5;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=10;fontColor=#78350f;labelBackgroundColor=#ffffff;" edge="1" parent="16" source="19" target="19">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="685" y="75" />
+              <mxPoint x="785" y="75" />
             </Array>
           </mxGeometry>
         </mxCell>

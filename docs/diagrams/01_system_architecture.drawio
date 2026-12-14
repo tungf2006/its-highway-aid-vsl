@@ -84,8 +84,12 @@
         <mxCell id="18" value="E1 XML" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="4" source="5" target="7">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="19" value="Mock" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748b;strokeWidth=1.6;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="4" source="6" target="7">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="19" value="Khớp Data Contract" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748b;strokeWidth=1.6;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="4" source="6" target="8">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="662" y="230" />
+            </Array>
+          </mxGeometry>
         </mxCell>
         <mxCell id="20" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="4" source="7" target="8">
           <mxGeometry relative="1" as="geometry" />
@@ -140,8 +144,16 @@
         <mxCell id="29" value="Tham số tuyến &amp; ngưỡng" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748b;strokeWidth=1.6;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;fontFamily=Inter;fontSize=11;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="3" target="4">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="30" value="predictions &amp; GT" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="11" target="17">
+        <mxCell id="30" value="predictions_*.csv" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="11" target="17">
           <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="44" value="sensor_data &amp; GT" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0369a1;strokeWidth=1.7;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0c4a6e;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="8" target="17">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="692" y="158" />
+              <mxPoint x="1450" y="158" />
+            </Array>
+          </mxGeometry>
         </mxCell>
         <mxCell id="31" value="VSL KPI" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.8;endArrow=classic;endFill=1;fontFamily=Inter;fontSize=11;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="16" target="17">
           <mxGeometry relative="1" as="geometry" />
