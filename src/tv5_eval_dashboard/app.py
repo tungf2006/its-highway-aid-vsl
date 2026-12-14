@@ -23,6 +23,12 @@ from src.common.config import (  # noqa: E402
     STATION_PAIRS,
     STATION_POSITIONS_M,
 )
+from src.tv2_sensor_pipeline.video_virtual_loop import (  # noqa: E402
+    FrameDetection,
+    VirtualLoopAggregator,
+    VirtualLoopZone,
+)
+from src.tv3_california.algorithms import California8Detector  # noqa: E402
 from src.tv4_ml_vsl.vsl_controller import RuleBasedVSLController  # noqa: E402
 from src.tv5_eval_dashboard.metrics import (  # noqa: E402
     compute_roc_data,
@@ -445,10 +451,256 @@ def _build_vsl_delay_figure(vsl_df: pd.DataFrame) -> go.Figure:
     return fig
 
 
+def _build_demo_sim_to_real_bundle() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Generate a deterministic 300s (10-bucket) CCTV virtual-loop demo trace for Tab 4."""
+    up_zone = VirtualLoopZone(station_id="S00", x1=0.10, y1=0.60, x2=0.80, y2=0.85)
+    down_zone = VirtualLoopZone(station_id="S01", x1=0.20, y1=0.25, x2=0.75, y2=0.45)
+    emg_zone = VirtualLoopZone(station_id="S00", x1=0.82, y1=0.60, x2=0.98, y2=0.85)
+
+    agg = VirtualLoopAggregator(
+        scenario_id="demo_cctv_hcm_ltdg",
+        upstream_zone=up_zone,
+        downstream_zone=down_zone,
+        emergency_zone=emg_zone,
+        fps=1.0,
+    )
+    for sec in range(300):
+        dets: list[FrameDetection] = []
+        if sec < 90 or sec >= 240:
+            if sec % 10 == 0:
+                dets.append(FrameDetection(track_id=sec + 1, cx_norm=0.45, cy_norm=0.70, speed_kmh=94.0))
+                dets.append(FrameDetection(track_id=sec + 1000, cx_norm=0.45, cy_norm=0.35, speed_kmh=95.0))
+        else:
+            dets.append(FrameDetection(track_id=2000 + (sec // 5), cx_norm=0.45, cy_norm=0.72, speed_kmh=19.0))
+            if sec % 12 == 0:
+                dets.append(FrameDetection(track_id=5000 + sec, cx_norm=0.90, cy_norm=0.72, speed_kmh=42.0))
+            if sec % 15 == 0:
+                dets.append(FrameDetection(track_id=3000 + sec, cx_norm=0.45, cy_norm=0.35, speed_kmh=89.0))
+        agg.update_frame(sec, dets)
+
+    video_df = agg.to_dataframe()
+    cal8 = California8Detector()
+    pred_cal8 = cal8.detect_batch(video_df)
+
+    # Synthetic calibrated MLP reference scores aligned with virtual-loop contrast + emergency flow
+    mlp_rows: list[dict[str, Any]] = []
+    streak = 0
+    for ts, grp in video_df.groupby("timestamp", sort=True):
+        s00 = grp[grp["station_id"] == "S00"].iloc[0]
+        s01 = grp[grp["station_id"] == "S01"].iloc[0]
+        occ_diff = max(0.0, float(s00["occupancy_pct"]) - float(s01["occupancy_pct"]))
+        spd_drop = max(0.0, (100.0 - float(s00["speed_kmh"])) / 100.0)
+        emg_boost = min(0.18, float(s00["emergency_lane_flow_vph"]) / 1000.0)
+        score = float(min(0.99, max(0.02, 0.55 * (occ_diff / 100.0) + 0.35 * spd_drop + emg_boost)))
+        if score >= 0.5:
+            streak += 1
+            alarm_state = 2 if streak >= 2 else 1
+        else:
+            streak = 0
+            alarm_state = 0
+        mlp_rows.append(
+            {
+                "scenario_id": str(s00["scenario_id"]),
+                "timestamp": int(ts),
+                "pair_id": "P00",
+                "model_name": "mlp",
+                "alarm_state": alarm_state,
+                "pred_incident": 1 if alarm_state == 2 else 0,
+                "score": score,
+            }
+        )
+    pred_mlp = pd.DataFrame(mlp_rows)
+
+    advisory_rows: list[dict[str, Any]] = []
+    for label, p_df in (("cal_8", pred_cal8), ("mlp", pred_mlp)):
+        vsl = RuleBasedVSLController()
+        for ts, ts_grp in p_df.groupby("timestamp", sort=True):
+            alarms = ts_grp[["pair_id", "alarm_state", "pred_incident", "score"]].to_dict(orient="records")
+            speeds = vsl.compute_speed_limits(int(ts), alarms, {})
+            advisory_rows.append(
+                {
+                    "scenario_id": str(ts_grp["scenario_id"].iloc[0]),
+                    "timestamp": int(ts),
+                    "model_name": label,
+                    "active_incident": int((ts_grp["pred_incident"] == 1).sum() > 0),
+                    "advisory_vsl_s00_kmh": float(speeds["S00"]),
+                    "score": float(ts_grp["score"].max()),
+                }
+            )
+    advisory_df = pd.DataFrame(advisory_rows)
+    return video_df, pred_cal8, pred_mlp, advisory_df
+
+
+def _load_sim_to_real_bundle(
+    processed_dir: Path,
+    output_dir: Path,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, bool]:
+    """Load real Sim-to-Real CCTV CSV outputs if present; otherwise return demo trace."""
+    s2r_dir = output_dir / "sim_to_real"
+    video_csv = processed_dir / "video_sensor_data.csv"
+    cal8_csv = s2r_dir / "predictions_video_cal_8.csv"
+    mlp_csv = s2r_dir / "predictions_video_mlp.csv"
+    vsl_csv = s2r_dir / "advisory_vsl_video.csv"
+
+    if all(p.exists() for p in (video_csv, cal8_csv, mlp_csv, vsl_csv)):
+        return (
+            pd.read_csv(video_csv),
+            pd.read_csv(cal8_csv),
+            pd.read_csv(mlp_csv),
+            pd.read_csv(vsl_csv),
+            True,
+        )
+
+    video_df, pred_cal8, pred_mlp, advisory_df = _build_demo_sim_to_real_bundle()
+    return video_df, pred_cal8, pred_mlp, advisory_df, False
+
+
+def _build_sim_to_real_timeline_figure(
+    video_sensor_df: pd.DataFrame,
+    pred_cal8: pd.DataFrame,
+    pred_mlp: pd.DataFrame,
+) -> go.Figure:
+    """Build 2-panel Sim-to-Real telemetry chart: Virtual Loop Occ% & Cal#8 vs MLP scores."""
+    s00 = video_sensor_df[video_sensor_df["station_id"] == "S00"].sort_values("timestamp")
+    s01 = video_sensor_df[video_sensor_df["station_id"] == "S01"].sort_values("timestamp")
+    c8 = pred_cal8.sort_values("timestamp")
+    mlp = pred_mlp.sort_values("timestamp")
+
+    fig = make_subplots(
+        rows=2,
+        cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.12,
+        subplot_titles=(
+            "Vòng Dò Ảo CCTV: S00 Thượng Lưu vs S01 Hạ Lưu",
+            "Điểm Cảnh Báo Sự Cố: California #8 vs MLP",
+        ),
+    )
+
+    fig.add_trace(
+        go.Scatter(
+            x=s00["timestamp"],
+            y=s00["occupancy_pct"],
+            name="S00 Thượng lưu (Occ %)",
+            mode="lines+markers",
+            line=dict(color="#F97316", width=2.6),
+            marker=dict(size=7),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=s01["timestamp"],
+            y=s01["occupancy_pct"],
+            name="S01 Hạ lưu (Occ %)",
+            mode="lines+markers",
+            line=dict(color="#38BDF8", width=2.4, dash="dot"),
+            marker=dict(size=6),
+        ),
+        row=1,
+        col=1,
+    )
+
+    fig.add_trace(
+        go.Scatter(
+            x=c8["timestamp"],
+            y=c8["score"],
+            name="California #8 (Score)",
+            mode="lines+markers",
+            line=dict(color=MODEL_COLORS["cal_8"], width=2.8),
+            marker=dict(size=8),
+        ),
+        row=2,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=mlp["timestamp"],
+            y=mlp["score"],
+            name="MLP Neural Net (Score)",
+            mode="lines+markers",
+            line=dict(color=MODEL_COLORS["mlp"], width=2.8),
+            marker=dict(size=8, symbol="diamond"),
+        ),
+        row=2,
+        col=1,
+    )
+    fig.add_hline(
+        y=0.5,
+        line_dash="dash",
+        line_color="#EF4444",
+        annotation_text="Ngưỡng cảnh báo (0.50)",
+        annotation_font_color="#FCA5A5",
+        row=2,
+        col=1,
+    )
+
+    fig.update_yaxes(title_text="Occupancy (%)", range=[0, 108], gridcolor="#1E293B", row=1, col=1)
+    fig.update_yaxes(title_text="Incident Score", range=[0, 1.08], gridcolor="#1E293B", row=2, col=1)
+    fig.update_xaxes(title_text="Thời gian video (giây)", gridcolor="#1E293B", row=2, col=1)
+    fig.update_layout(
+        height=560,
+        template="plotly_dark",
+        paper_bgcolor="#0B1120",
+        plot_bgcolor="#111827",
+        font=dict(family="Inter, sans-serif", color="#E2E8F0"),
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.24,
+            xanchor="center",
+            x=0.5,
+        ),
+        margin=dict(l=55, r=25, t=48, b=120),
+    )
+    return fig
+
+
+def _render_advisory_vsl_cards_html(
+    cal8_min_vsl: float,
+    mlp_min_vsl: float,
+    cal8_alarms: int,
+    mlp_alarms: int,
+) -> str:
+    """Render side-by-side LED Advisory VSL cards for California #8 vs MLP on CCTV."""
+    cards: list[str] = []
+    for title, color, vsl_spd, alarms in (
+        ("CALIFORNIA #8 (NGƯỠNG VẬT LÝ)", "#10B981", cal8_min_vsl, cal8_alarms),
+        ("MLP NEURAL NET (HỌC MÁY)", "#A78BFA", mlp_min_vsl, mlp_alarms),
+    ):
+        badge_bg = "#DC2626" if alarms > 0 else "#15803D"
+        badge_txt = f"PHÁT HIỆN SỰ CỐ ({alarms} chu kỳ)" if alarms > 0 else "KHÔNG PHÁT HIỆN SỰ CỐ"
+        sign_border = "#EF4444" if vsl_spd <= 60 else ("#F59E0B" if vsl_spd <= 80 else "#22C55E")
+        cards.append(
+            f'<div style="flex:1;min-width:260px;background:#111827;border:1px solid #1E293B;'
+            f'border-top:3px solid {color};border-radius:10px;padding:14px 18px;'
+            f'display:flex;align-items:center;justify-content:space-between;gap:14px;">'
+            f'<div>'
+            f'<div style="font-size:0.75rem;letter-spacing:0.06em;color:#94A3B8;font-weight:700;">{title}</div>'
+            f'<div style="margin-top:6px;display:inline-block;background:{badge_bg};color:#FFFFFF;'
+            f'font-size:0.74rem;font-weight:700;padding:3px 9px;border-radius:999px;">{badge_txt}</div>'
+            f'<div style="margin-top:8px;font-size:0.8rem;color:#CBD5E1;">Khuyến nghị VSL thượng lưu (S00)</div>'
+            f'</div>'
+            f'<div style="width:66px;height:66px;border-radius:50%;border:5px solid {sign_border};'
+            f'background:#0F172A;display:flex;flex-direction:column;align-items:center;justify-content:center;'
+            f'font-family:\'JetBrains Mono\',monospace;">'
+            f'<span style="font-size:1.35rem;font-weight:800;color:#F8FAFC;line-height:1;">{int(round(vsl_spd))}</span>'
+            f'<span style="font-size:0.58rem;color:#94A3B8;">km/h</span>'
+            f'</div>'
+            f'</div>'
+        )
+    return (
+        '<div style="display:flex;flex-wrap:wrap;gap:14px;margin:10px 0 18px 0;">'
+        + "".join(cards)
+        + "</div>"
+    )
+
+
 def main() -> None:
-    """Render the 3-tab ITS TMC Control Room Streamlit dashboard."""
+    """Render the 4-tab ITS TMC Control Room Streamlit dashboard."""
     st.set_page_config(
-        page_title="TMC Control Room — Cao tốc Việt Nam AID & VSL",
+        page_title="TMC Control Room — AID (Cal #8 vs MLP) & VSL: SUMO → Video",
         page_icon="🛣️",
         layout="wide",
         initial_sidebar_state="expanded",
@@ -460,8 +712,8 @@ def main() -> None:
         <div class="tmc-header">
             <div class="tmc-title">Trung Tâm Điều Hành Giao Thông Cao Tốc (TMC) — AID & VSL</div>
             <div class="tmc-subtitle">
-                CORRIDOR: 5.0 KM (3 MAIN LANES + 1 EMERGENCY SHOULDER) &bull;
-                11 E1 LOOPS (S00–S10) &bull; SAMPLING: 30s &bull; VSL: 100 → 80 → 60 KM/H
+                CORRIDOR: 5.0 KM (3 MAIN + 1 EMERGENCY) &bull;
+                CALIFORNIA #8 VS. MLP &bull; VSL: 100 → 80 → 60 KM/H &bull; SIM-TO-REAL CCTV
             </div>
         </div>
         """,
@@ -526,11 +778,12 @@ def main() -> None:
         )
     )
 
-    tab1, tab2, tab3 = st.tabs(
+    tab1, tab2, tab3, tab4 = st.tabs(
         [
             "🗺️ Bản Đồ Cao Tốc 5 km & VSL",
-            "📊 Benchmark AID (California vs ML)",
+            "📊 Benchmark AID (California vs MLP)",
             "🚦 Hiệu Quả Điều Tiết VSL",
+            "📹 Kiểm Chứng Video Thực Tế (Sim-to-Real)",
         ]
     )
 
@@ -654,6 +907,80 @@ def main() -> None:
 
         vsl_fig = _build_vsl_delay_figure(vsl_df)
         st.plotly_chart(vsl_fig, width="stretch")
+
+    # ---- TAB 4: Sim-to-Real CCTV Video Verification ----
+    with tab4:
+        st.subheader("Kiểm Chứng Chuyển Giao Từ SUMO Sang Video CCTV Cao Tốc (Sim-to-Real)")
+        video_df, pred_v_cal8, pred_v_mlp, adv_vsl_df, is_real_s2r = _load_sim_to_real_bundle(
+            processed_dir, output_dir
+        )
+
+        if is_real_s2r:
+            st.success(
+                "Đang hiển thị kết quả **Sim-to-Real thực tế** trích xuất từ video CCTV "
+                f"(`{processed_dir / 'video_sensor_data.csv'}`)."
+            )
+        else:
+            st.info(
+                "Đang hiển thị **dữ liệu mẫu Virtual Loop CCTV (300s)** để minh họa trực quan. "
+                "Để nạp clip thật, chạy `video_virtual_loop.py` → `scripts/run_sim_to_real_eval.py` "
+                "hoặc tải trực tiếp clip `.mp4` bên dưới."
+            )
+
+        cal8_vsl_rows = adv_vsl_df[adv_vsl_df["model_name"] == "cal_8"]
+        mlp_vsl_rows = adv_vsl_df[adv_vsl_df["model_name"] == "mlp"]
+        cal8_alarms = int(pred_v_cal8["pred_incident"].sum())
+        mlp_alarms = int(pred_v_mlp["pred_incident"].sum())
+        cal8_min_vsl = float(cal8_vsl_rows["advisory_vsl_s00_kmh"].min()) if not cal8_vsl_rows.empty else 100.0
+        mlp_min_vsl = float(mlp_vsl_rows["advisory_vsl_s00_kmh"].min()) if not mlp_vsl_rows.empty else 100.0
+
+        st.markdown(
+            _render_advisory_vsl_cards_html(cal8_min_vsl, mlp_min_vsl, cal8_alarms, mlp_alarms),
+            unsafe_allow_html=True,
+        )
+
+        left_col, right_col = st.columns([1.35, 1.0])
+        with left_col:
+            s2r_fig = _build_sim_to_real_timeline_figure(video_df, pred_v_cal8, pred_v_mlp)
+            st.plotly_chart(s2r_fig, width="stretch")
+
+        with right_col:
+            st.markdown("#### 🎥 Khung Hình Camera CCTV Xác Nhận (TIMS Bước 2)")
+            uploaded_clip = st.file_uploader(
+                "Tải lên clip CCTV cao tốc cố định (.mp4 / .mov / .avi) để đối chiếu trực quan",
+                type=["mp4", "mov", "avi"],
+                key="sim_to_real_video_uploader",
+            )
+            if uploaded_clip is not None:
+                st.video(uploaded_clip)
+            else:
+                st.caption(
+                    "Chưa tải clip `.mp4`. Khi trình diễn trước hội đồng, chọn clip CCTV cố định "
+                    "tại đây để chiếu song song cùng chuỗi cảm biến vòng dò ảo (S00–S01) và cảnh báo Cal #8 vs. MLP."
+                )
+
+        st.markdown("#### 📋 Bảng Đối Chứng Chi Tiết Theo Chu Kỳ 30s (California #8 vs. MLP)")
+        s00_tbl = (
+            video_df[video_df["station_id"] == "S00"][
+                ["timestamp", "occupancy_pct", "speed_kmh", "emergency_lane_flow_vph"]
+            ]
+            .rename(
+                columns={
+                    "timestamp": "t (s)",
+                    "occupancy_pct": "S00 Occ (%)",
+                    "speed_kmh": "S00 Speed (km/h)",
+                    "emergency_lane_flow_vph": "Làn KC (vph)",
+                }
+            )
+        )
+        c8_tbl = pred_v_cal8[["timestamp", "pred_incident", "score"]].rename(
+            columns={"timestamp": "t (s)", "pred_incident": "Cal#8 Alarm", "score": "Cal#8 Score"}
+        )
+        mlp_tbl = pred_v_mlp[["timestamp", "pred_incident", "score"]].rename(
+            columns={"timestamp": "t (s)", "pred_incident": "MLP Alarm", "score": "MLP Score"}
+        )
+        merged_tbl = s00_tbl.merge(c8_tbl, on="t (s)").merge(mlp_tbl, on="t (s)")
+        st.dataframe(merged_tbl, width="stretch", hide_index=True)
 
 
 if __name__ == "__main__":

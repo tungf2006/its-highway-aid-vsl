@@ -136,3 +136,25 @@ def test_sim_to_real_end_to_end_runner(tmp_path: Path) -> None:
     advisory = results["advisory_vsl"]
     cal8_vsl = advisory[advisory["model_name"] == "cal_8"]
     assert float(cal8_vsl["advisory_vsl_s00_kmh"].min()) < 100.0
+
+
+def test_dashboard_tab4_sim_to_real_helpers() -> None:
+    from src.tv5_eval_dashboard.app import (
+        _build_demo_sim_to_real_bundle,
+        _build_sim_to_real_timeline_figure,
+        _render_advisory_vsl_cards_html,
+    )
+
+    video_df, pred_c8, pred_mlp, adv_df = _build_demo_sim_to_real_bundle()
+    validate_sensor_data(video_df)
+    validate_predictions(pred_c8)
+    validate_predictions(pred_mlp)
+    assert not adv_df.empty
+
+    fig = _build_sim_to_real_timeline_figure(video_df, pred_c8, pred_mlp)
+    assert len(fig.data) == 4
+
+    html = _render_advisory_vsl_cards_html(60.0, 60.0, 3, 4)
+    assert "CALIFORNIA #8" in html
+    assert "MLP NEURAL NET" in html
+    assert "60" in html

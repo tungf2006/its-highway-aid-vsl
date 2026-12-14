@@ -96,7 +96,7 @@ def test_streamlit_dashboard_renders_3_tabs_without_errors_or_deprecations(
     at = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
 
     assert not at.exception, f"Unexpected Streamlit exceptions: {at.exception}"
-    assert len(at.tabs) == 3
+    assert len(at.tabs) == 4
     assert len(at.metric) == 7
 
     # Tab 1: 4 corridor KPI metrics; Min Speed must render with delta_color="off" (GRAY)
