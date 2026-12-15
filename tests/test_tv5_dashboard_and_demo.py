@@ -144,3 +144,23 @@ def test_streamlit_dashboard_graceful_empty_data_warning(
 
     assert not at.exception, f"Unexpected Streamlit exceptions on empty dir: {at.exception}"
     assert len(at.warning) >= 1
+
+
+def test_load_sim_to_real_bundle_ignores_zero_byte_files(tmp_path: Path) -> None:
+    """Empty 0-byte Sim-to-Real CSVs must fall back cleanly to the built-in demo bundle."""
+    from src.tv5_eval_dashboard.app import _load_sim_to_real_bundle
+
+    processed_dir = tmp_path / "processed"
+    output_dir = tmp_path / "outputs"
+    s2r_dir = output_dir / "sim_to_real"
+    processed_dir.mkdir(parents=True, exist_ok=True)
+    s2r_dir.mkdir(parents=True, exist_ok=True)
+
+    (processed_dir / "video_sensor_data.csv").write_text("", encoding="utf-8")
+    (s2r_dir / "predictions_video_cal_8.csv").write_text("", encoding="utf-8")
+    (s2r_dir / "predictions_video_mlp.csv").write_text("", encoding="utf-8")
+    (s2r_dir / "advisory_vsl_video.csv").write_text("", encoding="utf-8")
+
+    video_df, pred_c8, pred_mlp, adv_df, is_real = _load_sim_to_real_bundle(processed_dir, output_dir)
+    assert is_real is False
+    assert not video_df.empty and not pred_c8.empty and not pred_mlp.empty and not adv_df.empty

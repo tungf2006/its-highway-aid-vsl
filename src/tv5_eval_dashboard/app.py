@@ -542,7 +542,7 @@ def _load_sim_to_real_bundle(
     mlp_csv = s2r_dir / "predictions_video_mlp.csv"
     vsl_csv = s2r_dir / "advisory_vsl_video.csv"
 
-    if all(p.exists() for p in (video_csv, cal8_csv, mlp_csv, vsl_csv)):
+    if all(p.is_file() and p.stat().st_size > 0 for p in (video_csv, cal8_csv, mlp_csv, vsl_csv)):
         return (
             pd.read_csv(video_csv),
             pd.read_csv(cal8_csv),

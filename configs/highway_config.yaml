@@ -61,6 +61,7 @@ california:
     T3: 25.0  # Downstream occupancy limit (%)
     T4: 0.25  # Compression wave drop threshold at downstream station
     T5: 15.0  # Minimum downstream occupancy to trigger wave check
+    persistence_steps: 2
     suppression_steps: 10  # 10 * 30s = 5 minutes compression-wave suppression window
 
 vsl:

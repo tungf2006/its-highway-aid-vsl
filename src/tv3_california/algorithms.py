@@ -242,7 +242,7 @@ class California8Detector(BaseIncidentDetector):
         t3: float | None = None,
         t4: float | None = None,
         t5: float | None = None,
-        persistence_steps: int = 2,
+        persistence_steps: int | None = None,
         suppression_steps: int | None = None,
     ) -> None:
         cfg = load_config()["california"]["algo8"]
@@ -251,7 +251,11 @@ class California8Detector(BaseIncidentDetector):
         self.t3: float = float(cfg["T3"] if t3 is None else t3)
         self.t4: float = float(cfg["T4"] if t4 is None else t4)
         self.t5: float = float(cfg["T5"] if t5 is None else t5)
-        self.persistence_steps: int = int(persistence_steps)
+        self.persistence_steps: int = int(
+            cfg.get("persistence_steps", 2)
+            if persistence_steps is None
+            else persistence_steps
+        )
         self.suppression_steps: int = int(
             cfg["suppression_steps"] if suppression_steps is None else suppression_steps
         )

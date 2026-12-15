@@ -372,12 +372,39 @@ def test_multi_incident_mttd_average_and_zero_delay_detection() -> None:
     assert metrics_both["MTTD_s"] == pytest.approx(30.0)
 
     # Detect ONLY INC_A immediately at t=600 (0s delay) -> DR=50%, MTTD=0.0s (NOT 3600.0 fallback!)
+    # PI uses the 15.0s quantization floor so PI remains strictly positive instead of collapsing to 0.
     pred_instant = _build_predictions_from_gt(
         gt_both,
         confirmed_keys={("scn_a", 600, "P01")},
         model_name="mlp",
     )
     metrics_instant = compute_aid_metrics(gt_both, pred_instant)
+    pi_weights = load_config()["evaluation"]["pi_weights"]
+    n_w = float(pi_weights["n"])
+    p_w = float(pi_weights["p"])
+    q_w = float(pi_weights["q"])
+    expected_instant_pi = (
+        (max((100.0 - 50.0) / 100.0, 0.001) ** n_w)
+        * (max(0.0, 0.01) ** p_w)
+        * (15.0 ** q_w)
+    )
     assert metrics_instant["DR_pct"] == pytest.approx(50.0)
     assert metrics_instant["MTTD_s"] == pytest.approx(0.0)
-    assert metrics_instant["PI"] == pytest.approx(0.0)
+    assert metrics_instant["PI"] > 0.0
+    assert metrics_instant["PI"] == pytest.approx(expected_instant_pi)
+
+    # Spamming detector (MTTD=0s, high FAR) must rank strictly WORSE (higher PI) than clean detector (MTTD=30s, low FAR)
+    spam_keys = {("scn_a", 600, "P01"), ("scn_b", 600, "P06")} | {
+        ("scn_a", ts, "P03") for ts in [570, 600, 630, 660, 690]
+    }
+    pred_spam = _build_predictions_from_gt(gt_both, confirmed_keys=spam_keys, model_name="cal_orig")
+    pred_clean = _build_predictions_from_gt(
+        gt_both,
+        confirmed_keys={("scn_a", 630, "P01"), ("scn_b", 630, "P06")},
+        model_name="cal_8",
+    )
+    metrics_spam = compute_aid_metrics(gt_both, pred_spam)
+    metrics_clean = compute_aid_metrics(gt_both, pred_clean)
+    assert metrics_spam["MTTD_s"] == pytest.approx(0.0)
+    assert metrics_clean["MTTD_s"] == pytest.approx(30.0)
+    assert metrics_spam["PI"] > metrics_clean["PI"]

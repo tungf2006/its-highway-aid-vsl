@@ -84,4 +84,4 @@ Ghi nhận cặp kịch bản chạy Closed-loop TraCI cùng `random_seed` giữ
 - **Detection Rate (DR — cấp vụ sự cố):** Tỷ lệ số `incident_id` có ít nhất 1 báo động `pred_incident == 1` trong khoảng `[incident_start_t, incident_end_t]` tại đúng `pair_id` của sự cố *(Exact Pair Match — đã chốt cùng Design Spec 2026-12-14)*.
 - **False Alarm Rate (FAR — cấp khoảng thời gian):** Tỷ lệ bản ghi có `pred_incident == 1` trên tổng số bản ghi có `is_incident == 0`.
 - **Mean Time To Detect (MTTD — giây):** Trung bình độ trễ $(t_{\text{first\_alarm}} - t_{\text{incident\_start}})$ trên các sự cố được phát hiện đúng.
-- **Performance Index (PI):** $PI = \left(\frac{100 - DR}{100}\right)^n \cdot FAR^p \cdot MTTD^q$ (càng nhỏ càng tốt).
+- **Performance Index (PI):** $PI = \left(\frac{100 - DR}{100}\right)^n \cdot FAR^p \cdot MTTD^q$ (càng nhỏ càng tốt; áp dụng sàn số học `DR` floor `0.001`, `FAR` floor `0.01%`, `MTTD` quantization floor `15.0 s = Δt/2`, fallback `3600.0 s` khi `DR = 0`).

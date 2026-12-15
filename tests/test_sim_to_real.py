@@ -209,3 +209,36 @@ def test_dashboard_tab4_multi_clip_filtering_avoids_cartesian_explosion() -> Non
     assert len(ac) == len(a2)
     tbl = _build_sim_to_real_detail_table(vc, cc, mc)
     assert len(tbl) == len(c2)
+
+
+def test_virtual_loop_frame_stride_and_emergency_station_routing() -> None:
+    """frame_stride scales expected frames/bucket and emergency_zone routes to its own station_id."""
+    up_zone = VirtualLoopZone(station_id="S00", x1=0.1, y1=0.6, x2=0.7, y2=0.8, num_lanes=3)
+    down_zone = VirtualLoopZone(station_id="S01", x1=0.2, y1=0.3, x2=0.8, y2=0.45, num_lanes=3)
+    emg_zone = VirtualLoopZone(station_id="S01", x1=0.82, y1=0.3, x2=0.98, y2=0.45, num_lanes=1)
+
+    agg = VirtualLoopAggregator(
+        scenario_id="cctv_stride_test",
+        upstream_zone=up_zone,
+        downstream_zone=down_zone,
+        emergency_zone=emg_zone,
+        fps=30.0,
+        frame_stride=6,  # 5 sampled FPS -> 150 frames per 30s bucket
+    )
+
+    for frame_idx in range(0, 1800, 6):
+        dets = [
+            FrameDetection(track_id=100 + (frame_idx // 300), cx_norm=0.35, cy_norm=0.70, speed_kmh=90.0),
+            FrameDetection(track_id=500 + (frame_idx // 300), cx_norm=0.90, cy_norm=0.38, speed_kmh=45.0),
+        ]
+        agg.update_frame(frame_idx, dets)
+
+    df = agg.to_dataframe()
+    validate_sensor_data(df)
+    # Must preserve BOTH 30s buckets without mistakenly dropping t=60
+    assert sorted(df["timestamp"].unique().tolist()) == [30, 60]
+
+    s00_emg = df[df["station_id"] == "S00"]["emergency_lane_flow_vph"].sum()
+    s01_emg = df[df["station_id"] == "S01"]["emergency_lane_flow_vph"].sum()
+    assert s00_emg == 0.0
+    assert s01_emg > 0.0

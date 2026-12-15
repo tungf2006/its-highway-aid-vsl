@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import auc, roc_auc_score, roc_curve
 
-from src.common.config import load_config
+from src.common.config import SAMPLING_INTERVAL_S, load_config
 from src.common.schemas import (
     validate_ground_truth,
     validate_predictions,
@@ -17,6 +17,7 @@ from src.common.schemas import (
 
 _PI_DR_FLOOR: float = 0.001
 _PI_FAR_FLOOR: float = 0.01
+_PI_MTTD_FLOOR: float = float(SAMPLING_INTERVAL_S) / 2.0
 _PI_MTTD_FALLBACK_S: float = 3600.0
 
 
@@ -94,10 +95,14 @@ def compute_aid_metrics(gt_df: pd.DataFrame, pred_df: pd.DataFrame) -> dict[str,
     false_alarms = int((non_inc_df["pred_incident"] == 1).sum())
     far_pct = (false_alarms / non_inc_intervals) * 100.0 if non_inc_intervals > 0 else 0.0
 
-    # Performance Index (lower is better)
+    # Performance Index (lower is better; floor zero terms to avoid PI collapsing to 0)
     dr_term = max((100.0 - dr_pct) / 100.0, _PI_DR_FLOOR) ** n_w
     far_term = max(far_pct, _PI_FAR_FLOOR) ** p_w
-    mttd_for_pi = _PI_MTTD_FALLBACK_S if mttd_s is None else float(mttd_s)
+    mttd_for_pi = (
+        _PI_MTTD_FALLBACK_S
+        if mttd_s is None
+        else max(float(mttd_s), _PI_MTTD_FLOOR)
+    )
     pi_val = float(dr_term * far_term * (mttd_for_pi ** q_w))
 
     # ROC-AUC (None when ground truth is single-class)

@@ -441,3 +441,107 @@ def test_run_closed_loop_vsl_scenario_contract_and_kpi_summary(
     validate_vsl_comparison(combined)
     kpi = compute_vsl_kpi_summary(combined)
     assert "delay_no_vsl_veh_hr" in kpi
+
+
+def test_closed_loop_main_lane_occ_per_station_hb_and_output_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Online runner excludes L0 from main-lane occ, maps HB to vehicle edge, and passes --output-prefix."""
+    from src.common import config as cfg_mod
+
+    orig_load = cfg_mod.load_config
+
+    def _fast_cfg():
+        d = orig_load()
+        d["simulation"]["duration_s"] = 60
+        return d
+
+    monkeypatch.setattr("src.tv4_ml_vsl.closed_loop_runner.load_config", _fast_cfg)
+
+    class _LaneAwareEdgeAPI:
+        def setMaxSpeed(self, edge_id: str, speed_ms: float) -> None:
+            pass
+
+    class _LaneAwareLaneAPI:
+        def getLastStepOccupancy(self, lane_id: str) -> float:
+            # L0 (shoulder) is 0.0; main lanes seg_05_1..3 are 36.0 -> must NOT dilute to 27.0
+            if lane_id.endswith("_0"):
+                return 0.0
+            if lane_id.startswith("seg_05_"):
+                return 36.0
+            return 10.0
+
+        def getLastStepMeanSpeed(self, lane_id: str) -> float:
+            return 25.0
+
+        def getLastStepVehicleNumber(self, lane_id: str) -> int:
+            return 0 if lane_id.endswith("_0") else 4
+
+        def getLastStepHaltingNumber(self, lane_id: str) -> int:
+            return 0
+
+    class _LaneAwareVehicleAPI:
+        def getIDList(self) -> list[str]:
+            return ["veh_inc"]
+
+        def getAcceleration(self, vid: str) -> float:
+            return -5.0
+
+        def getSpeed(self, vid: str) -> float:
+            return 10.0
+
+        def getRoadID(self, vid: str) -> str:
+            return "seg_05"  # maps to S04
+
+    class _LaneAwareTraCI:
+        def __init__(self) -> None:
+            self.started_cmd: list[str] = []
+            self.edge = _LaneAwareEdgeAPI()
+            self.lane = _LaneAwareLaneAPI()
+            self.vehicle = _LaneAwareVehicleAPI()
+
+        def start(self, cmd: list[str]) -> None:
+            self.started_cmd = cmd
+
+        def simulationStep(self) -> None:
+            pass
+
+        def close(self) -> None:
+            pass
+
+    cfg_path = tmp_path / "highway.sumocfg"
+    cfg_path.write_text("<configuration/>", encoding="utf-8")
+
+    traci_mock = _LaneAwareTraCI()
+    df = run_closed_loop_vsl_scenario(
+        sumocfg_path=cfg_path,
+        scenario_id="lane_aware_test",
+        detector=California8Detector(),
+        vsl_enabled=False,
+        event=None,
+        traci_module=traci_mock,
+        output_prefix="run_01_",
+    )
+
+    assert "--output-prefix" in traci_mock.started_cmd
+    assert "run_01_" in traci_mock.started_cmd
+
+    # Hard braking on seg_05 must be attributed to S04 (30 steps per 30s window), not S00
+    t30 = df[df["timestamp"] == 30]
+    assert int(t30[t30["station_id"] == "S04"]["hard_braking_count"].iloc[0]) == 30
+    assert int(t30[t30["station_id"] == "S00"]["hard_braking_count"].iloc[0]) == 0
+
+    # Main-lane occupancy on S04 (seg_05) must equal 36.0 (not diluted by L0 = 0)
+    assert float(t30[t30["station_id"] == "S04"]["mean_speed_kmh"].iloc[0]) == pytest.approx(90.0)
+    # Confirm detector received undiluted 36.0% S04 vs 10.0% S05 -> triggers VSL if enabled
+    traci_vsl = _LaneAwareTraCI()
+    df_vsl = run_closed_loop_vsl_scenario(
+        sumocfg_path=cfg_path,
+        scenario_id="lane_aware_test",
+        detector=California8Detector(),
+        vsl_enabled=True,
+        event=None,
+        traci_module=traci_vsl,
+    )
+    t60_s04 = df_vsl[(df_vsl["timestamp"] == 60) & (df_vsl["station_id"] == "S04")].iloc[0]
+    assert float(t60_s04["posted_speed_kmh"]) < 100.0

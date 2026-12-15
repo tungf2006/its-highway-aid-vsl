@@ -97,6 +97,7 @@ class VirtualLoopAggregator:
         emergency_zone: VirtualLoopZone | None = None,
         sampling_interval_s: int = SAMPLING_INTERVAL_S,
         fps: float = 30.0,
+        frame_stride: int = 1,
         frame_width: int = 1920,
         frame_height: int = 1080,
         free_flow_speed_kmh: float = 100.0,
@@ -109,6 +110,8 @@ class VirtualLoopAggregator:
             )
         if fps <= 0.0:
             raise ValueError(f"fps must be > 0, got {fps}")
+        if frame_stride < 1:
+            raise ValueError(f"frame_stride must be >= 1, got {frame_stride}")
 
         self.scenario_id: str = scenario_id.strip()
         self.upstream_zone: VirtualLoopZone = upstream_zone or VirtualLoopZone(
@@ -135,6 +138,7 @@ class VirtualLoopAggregator:
         self.emergency_zone: VirtualLoopZone | None = emergency_zone
         self.sampling_interval_s: int = int(sampling_interval_s)
         self.fps: float = float(fps)
+        self.frame_stride: int = int(frame_stride)
         self.frame_width: int = int(frame_width)
         self.frame_height: int = int(frame_height)
         self.free_flow_speed_kmh: float = float(np.clip(free_flow_speed_kmh, 0.0, MAX_SPEED_KMH))
@@ -218,7 +222,7 @@ class VirtualLoopAggregator:
             raise ValueError("No video frames have been ingested yet")
 
         sorted_timestamps = sorted(self._bucket_frames)
-        expected_frames_per_bucket = self.sampling_interval_s * self.fps
+        expected_frames_per_bucket = (self.sampling_interval_s * self.fps) / self.frame_stride
 
         # Drop trailing ultra-short partial bucket (<20% coverage) when full buckets exist
         if len(sorted_timestamps) > 1:
@@ -239,6 +243,11 @@ class VirtualLoopAggregator:
             scale_to_vph = 3600.0 / effective_s
             emg_flow = float(len(self._emergency_tracks.get(timestamp, set()))) * scale_to_vph
 
+            emg_target_sid = (
+                self.emergency_zone.station_id
+                if self.emergency_zone is not None
+                else self.upstream_zone.station_id
+            )
             for zone in (self.upstream_zone, self.downstream_zone):
                 sid = zone.station_id
                 occ_frac = self._occupied_lane_fracs.get((timestamp, sid), 0.0)
@@ -260,7 +269,7 @@ class VirtualLoopAggregator:
                         "flow_vph": flow_vph,
                         "speed_kmh": mean_speed,
                         "occupancy_pct": occ_pct,
-                        "emergency_lane_flow_vph": emg_flow if sid == self.upstream_zone.station_id else 0.0,
+                        "emergency_lane_flow_vph": emg_flow if sid == emg_target_sid else 0.0,
                         "is_noisy": 1,
                     }
                 )
@@ -319,6 +328,7 @@ def extract_virtual_loop_csv_from_video(
         downstream_zone=downstream_zone,
         emergency_zone=emergency_zone,
         fps=fps,
+        frame_stride=frame_stride,
         frame_width=width,
         frame_height=height,
         free_flow_speed_kmh=free_flow_speed_kmh,
