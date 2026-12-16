@@ -31,7 +31,9 @@ from src.tv2_sensor_pipeline.video_virtual_loop import (  # noqa: E402
 from src.tv3_california.algorithms import California8Detector  # noqa: E402
 from src.tv4_ml_vsl.vsl_controller import RuleBasedVSLController  # noqa: E402
 from src.tv5_eval_dashboard.metrics import (  # noqa: E402
+    compute_confusion_matrix,
     compute_roc_data,
+    compute_segmented_aid_metrics,
     compute_vsl_kpi_summary,
 )
 
@@ -115,14 +117,23 @@ div[data-testid="stMetricLabel"] p {
 
 .gantry-strip {
     display: grid;
-    grid-template-columns: repeat(11, minmax(64px, 1fr));
+    grid-template-columns: repeat(11, minmax(58px, 1fr));
     gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
     background-color: #0F172A;
     border: 1px solid #1E293B;
     border-radius: 12px;
     padding: 16px 12px;
     margin: 12px 0 18px 0;
     overflow-x: auto;
+}
+
+@media (max-width: 1024px) {
+    .gantry-strip {
+        grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+    }
 }
 
 .gantry-item {
@@ -331,9 +342,15 @@ def _build_corridor_profile_figure(
         paper_bgcolor="#0F172A",
         plot_bgcolor="#0B1120",
         font={"family": "Inter, sans-serif", "color": "#E2E8F0"},
-        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1},
-        margin={"l": 48, "r": 48, "t": 60, "b": 42},
-        height=410,
+        legend={
+            "orientation": "h",
+            "yanchor": "top",
+            "y": -0.26,
+            "xanchor": "center",
+            "x": 0.5,
+        },
+        margin={"l": 48, "r": 48, "t": 56, "b": 96},
+        height=440,
     )
     fig.update_xaxes(title_text="Trạm cảm biến vòng từ E1", gridcolor="#1E293B")
     fig.update_yaxes(
@@ -448,6 +465,218 @@ def _build_vsl_delay_figure(vsl_df: pd.DataFrame) -> go.Figure:
         margin={"l": 52, "r": 30, "t": 88, "b": 46},
         height=430,
     )
+    return fig
+
+
+def _build_confusion_matrix_figure(cm: dict[str, int], model_label: str) -> go.Figure:
+    """Create a dark-theme 2x2 Confusion Matrix heatmap for interval-pair predictions."""
+    z_vals = [
+        [int(cm["TN"]), int(cm["FP"])],
+        [int(cm["FN"]), int(cm["TP"])],
+    ]
+    text_labels = [
+        [f"TN<br><b>{cm['TN']:,}</b>", f"FP<br><b>{cm['FP']:,}</b>"],
+        [f"FN<br><b>{cm['FN']:,}</b>", f"TP<br><b>{cm['TP']:,}</b>"],
+    ]
+    x_labels = ["Dự đoán: 0 (BT)", "Dự đoán: 1 (Sự cố)"]
+    y_labels = ["Thực tế: 0 (BT)", "Thực tế: 1 (Sự cố)"]
+
+    fig = go.Figure(
+        data=go.Heatmap(
+            z=z_vals,
+            x=x_labels,
+            y=y_labels,
+            text=text_labels,
+            texttemplate="%{text}",
+            textfont={"size": 15, "color": "#F8FAFC", "family": "JetBrains Mono, monospace"},
+            colorscale=[[0.0, "#111827"], [0.5, "#1E3A8A"], [1.0, "#0284C7"]],
+            showscale=False,
+            hovertemplate="%{y}<br>%{x}<br>Số chu kỳ: %{z:,}<extra></extra>",
+        )
+    )
+    fig.update_layout(
+        title={"text": f"Confusion Matrix<br><sup>{model_label}</sup>", "y": 0.95},
+        paper_bgcolor="#0F172A",
+        plot_bgcolor="#0B1120",
+        font={"family": "Inter, sans-serif", "color": "#E2E8F0"},
+        yaxis={"autorange": "reversed"},
+        margin={"l": 16, "r": 16, "t": 68, "b": 40},
+        height=430,
+    )
+    return fig
+
+
+def _build_segmented_dataframe(
+    gt_df: pd.DataFrame,
+    predictions: dict[str, pd.DataFrame],
+    sensor_df: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """Build multi-model segmented AID metrics table across behavior, incident type, and flow."""
+    safe_sensor: pd.DataFrame | None = None
+    if sensor_df is not None:
+        gt_scns = set(gt_df["scenario_id"].astype(str).unique().tolist())
+        sensor_scns = set(sensor_df["scenario_id"].astype(str).unique().tolist())
+        if sensor_scns == gt_scns:
+            safe_sensor = sensor_df
+
+    rows: list[dict[str, Any]] = []
+    for model_name in MODEL_ORDER:
+        if model_name not in predictions:
+            continue
+        seg_res = compute_segmented_aid_metrics(
+            gt_df,
+            predictions[model_name],
+            sensor_df=safe_sensor,
+        )
+        for dimension in ("by_scenario_group", "by_incident_type", "by_flow_level"):
+            for segment_name, seg_metrics in seg_res[dimension].items():
+                rows.append(
+                    {
+                        "dimension": dimension,
+                        "segment": segment_name,
+                        "model_name": seg_metrics["model_name"],
+                        "total_incidents": seg_metrics["total_incidents"],
+                        "detected_incidents": seg_metrics["detected_incidents"],
+                        "TP": seg_metrics["TP"],
+                        "FP": seg_metrics["FP"],
+                        "TN": seg_metrics["TN"],
+                        "FN": seg_metrics["FN"],
+                        "DR_pct": seg_metrics["DR_pct"],
+                        "FAR_pct": seg_metrics["FAR_pct"],
+                        "MTTD_s": seg_metrics["MTTD_s"],
+                        "PI": seg_metrics["PI"],
+                        "ROC_AUC": seg_metrics["ROC_AUC"],
+                        "wave_false_alarms": seg_metrics["wave_false_alarms"],
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def _build_segmented_bar_figure(
+    seg_df: pd.DataFrame,
+    dimension: str,
+    metric_col: str,
+    metric_label: str,
+) -> go.Figure:
+    """Create grouped bar chart comparing models across segments in one dimension."""
+    sub = seg_df[seg_df["dimension"] == dimension].copy()
+    fig = go.Figure()
+    for model_name in MODEL_ORDER:
+        m_df = sub[sub["model_name"] == model_name]
+        if m_df.empty:
+            continue
+        y_vals = pd.to_numeric(m_df[metric_col], errors="coerce").fillna(0.0)
+        fig.add_trace(
+            go.Bar(
+                x=m_df["segment"],
+                y=y_vals,
+                name=MODEL_LABELS.get(model_name, model_name),
+                marker_color=MODEL_COLORS.get(model_name, "#38BDF8"),
+                hovertemplate=(
+                    "Phân nhóm: %{x}<br>"
+                    + f"{metric_label}: "
+                    + "%{y:.4f}<extra>"
+                    + MODEL_LABELS.get(model_name, model_name)
+                    + "</extra>"
+                ),
+            )
+        )
+
+    fig.update_layout(
+        title=f"So sánh theo phân tầng — {metric_label}",
+        barmode="group",
+        paper_bgcolor="#0F172A",
+        plot_bgcolor="#0B1120",
+        font={"family": "Inter, sans-serif", "color": "#E2E8F0"},
+        xaxis={"title": "Phân nhóm kịch bản", "gridcolor": "#1E293B"},
+        yaxis={"title": metric_label, "gridcolor": "#1E293B"},
+        legend={
+            "orientation": "h",
+            "yanchor": "top",
+            "y": -0.32,
+            "xanchor": "center",
+            "x": 0.5,
+        },
+        margin={"l": 50, "r": 25, "t": 54, "b": 130},
+        height=460,
+    )
+    return fig
+
+
+def _build_vsl_station_impact_figure(vsl_df: pd.DataFrame) -> go.Figure:
+    """Plot per-station (S00..S10) max queue length and total hard braking: VSL OFF vs ON."""
+    grouped = (
+        vsl_df.groupby(["vsl_enabled", "station_id"], sort=True)
+        .agg({"queue_length_m": "max", "hard_braking_count": "sum"})
+        .reset_index()
+    )
+
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=(
+            "Chiều dài hàng chờ tối đa theo trạm (m)",
+            "Tổng số lượt phanh gấp theo trạm (lượt)",
+        ),
+    )
+
+    for vsl_flag, label, color in (
+        (0, "Không VSL (Baseline)", "#EF4444"),
+        (1, "Có VSL (100→80→60)", "#10B981"),
+    ):
+        sub = (
+            grouped[grouped["vsl_enabled"] == vsl_flag]
+            .set_index("station_id")
+            .reindex(STATION_IDS)
+            .fillna(0.0)
+            .reset_index()
+        )
+        fig.add_trace(
+            go.Bar(
+                x=sub["station_id"],
+                y=sub["queue_length_m"],
+                name=label,
+                marker_color=color,
+                opacity=0.88,
+                showlegend=True,
+                hovertemplate="Trạm %{x}<br>Hàng chờ max: %{y:.1f} m<extra>" + label + "</extra>",
+            ),
+            row=1,
+            col=1,
+        )
+        fig.add_trace(
+            go.Bar(
+                x=sub["station_id"],
+                y=sub["hard_braking_count"],
+                name=label,
+                marker_color=color,
+                opacity=0.88,
+                showlegend=False,
+                hovertemplate="Trạm %{x}<br>Phanh gấp: %{y:,} lượt<extra>" + label + "</extra>",
+            ),
+            row=1,
+            col=2,
+        )
+
+    fig.update_layout(
+        barmode="group",
+        paper_bgcolor="#0F172A",
+        plot_bgcolor="#0B1120",
+        font={"family": "Inter, sans-serif", "color": "#E2E8F0"},
+        legend={
+            "orientation": "h",
+            "yanchor": "top",
+            "y": -0.22,
+            "xanchor": "center",
+            "x": 0.5,
+        },
+        margin={"l": 48, "r": 28, "t": 56, "b": 96},
+        height=420,
+    )
+    fig.update_xaxes(title_text="Trạm cảm biến", gridcolor="#1E293B", row=1, col=1)
+    fig.update_xaxes(title_text="Trạm cảm biến", gridcolor="#1E293B", row=1, col=2)
+    fig.update_yaxes(title_text="Hàng chờ (m)", gridcolor="#1E293B", row=1, col=1)
+    fig.update_yaxes(title_text="Số lượt phanh gấp", gridcolor="#1E293B", row=1, col=2)
     return fig
 
 
@@ -899,6 +1128,10 @@ def main() -> None:
         bench_cols = [
             "Thuật toán",
             "model_name",
+            "TP",
+            "FP",
+            "TN",
+            "FN",
             "DR_pct",
             "FAR_pct",
             "MTTD_s",
@@ -918,8 +1151,76 @@ def main() -> None:
         )
         st.dataframe(display_df, width="stretch", hide_index=True)
 
-        roc_fig = _build_roc_figure(gt_df, predictions)
-        st.plotly_chart(roc_fig, width="stretch")
+        roc_col, cm_col = st.columns([1.35, 1.0])
+        with roc_col:
+            roc_fig = _build_roc_figure(gt_df, predictions)
+            st.plotly_chart(roc_fig, width="stretch")
+        with cm_col:
+            selected_cm = compute_confusion_matrix(gt_df, predictions[selected_model])
+            cm_fig = _build_confusion_matrix_figure(
+                selected_cm, MODEL_LABELS.get(selected_model, selected_model)
+            )
+            st.plotly_chart(cm_fig, width="stretch")
+
+        st.subheader("Phân tích phân tầng (Hành vi VN / Loại sự cố / Mức lưu lượng)")
+        seg_df = _build_segmented_dataframe(gt_df, predictions, sensor_df=sensor_df)
+        if not seg_df.empty:
+            dim_labels = {
+                "by_scenario_group": "Nhóm hành vi (vn_standard vs vn_bad)",
+                "by_incident_type": "Loại sự cố (breakdown_1lane vs accident_2lanes)",
+                "by_flow_level": "Mức lưu lượng (low / medium / high)",
+            }
+            metric_labels = {
+                "FAR_pct": "FAR (%)",
+                "PI": "Performance Index (PI)",
+                "DR_pct": "DR (%)",
+                "MTTD_s": "MTTD (s)",
+                "wave_false_alarms": "Báo giả sóng nén",
+            }
+            sel_dim_col, sel_met_col = st.columns(2)
+            with sel_dim_col:
+                selected_dim = st.selectbox(
+                    "Chiều phân tích",
+                    options=list(dim_labels.keys()),
+                    format_func=lambda k: dim_labels[k],
+                    key="tab2_seg_dim",
+                )
+            with sel_met_col:
+                selected_metric = st.selectbox(
+                    "Chỉ số so sánh",
+                    options=list(metric_labels.keys()),
+                    format_func=lambda k: metric_labels[k],
+                    key="tab2_seg_metric",
+                )
+
+            seg_fig = _build_segmented_bar_figure(
+                seg_df, selected_dim, selected_metric, metric_labels[selected_metric]
+            )
+            st.plotly_chart(seg_fig, width="stretch")
+
+            seg_view = seg_df[seg_df["dimension"] == selected_dim].drop(columns=["dimension"]).copy()
+            seg_view["Thuật toán"] = seg_view["model_name"].map(
+                lambda m: MODEL_LABELS.get(str(m), str(m))
+            )
+            st.dataframe(seg_view, width="stretch", hide_index=True)
+
+        dl1, dl2 = st.columns(2)
+        with dl1:
+            st.download_button(
+                label="⬇️ Tải metrics_summary.csv",
+                data=summary_df.to_csv(index=False).encode("utf-8"),
+                file_name="metrics_summary.csv",
+                mime="text/csv",
+                key="dl_metrics_summary",
+            )
+        with dl2:
+            st.download_button(
+                label="⬇️ Tải metrics_segmented.csv",
+                data=seg_df.to_csv(index=False).encode("utf-8"),
+                file_name="metrics_segmented.csv",
+                mime="text/csv",
+                key="dl_metrics_segmented",
+            )
 
     # ---- TAB 3: VSL Control Effectiveness ----
     with tab3:
@@ -951,6 +1252,18 @@ def main() -> None:
 
         vsl_fig = _build_vsl_delay_figure(vsl_df)
         st.plotly_chart(vsl_fig, width="stretch")
+
+        vsl_station_fig = _build_vsl_station_impact_figure(vsl_df)
+        st.plotly_chart(vsl_station_fig, width="stretch")
+
+        vsl_kpi_df = pd.DataFrame([vsl_kpi])
+        st.download_button(
+            label="⬇️ Tải vsl_kpi_summary.csv",
+            data=vsl_kpi_df.to_csv(index=False).encode("utf-8"),
+            file_name="vsl_kpi_summary.csv",
+            mime="text/csv",
+            key="dl_vsl_kpi",
+        )
 
     # ---- TAB 4: Sim-to-Real CCTV Video Verification ----
     with tab4:

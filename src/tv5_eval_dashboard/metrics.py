@@ -12,6 +12,7 @@ from src.common.config import SAMPLING_INTERVAL_S, load_config
 from src.common.schemas import (
     validate_ground_truth,
     validate_predictions,
+    validate_sensor_data,
     validate_vsl_comparison,
 )
 
@@ -19,6 +20,10 @@ _PI_DR_FLOOR: float = 0.001
 _PI_FAR_FLOOR: float = 0.01
 _PI_MTTD_FLOOR: float = float(SAMPLING_INTERVAL_S) / 2.0
 _PI_MTTD_FALLBACK_S: float = 3600.0
+
+_SCENARIO_GROUP_ORDER: tuple[str, ...] = ("vn_standard", "vn_bad", "unknown")
+_INCIDENT_TYPE_ORDER: tuple[str, ...] = ("breakdown_1lane", "accident_2lanes")
+_FLOW_LEVEL_ORDER: tuple[str, ...] = ("low", "medium", "high", "unknown")
 
 
 def _align_gt_and_pred(gt_df: pd.DataFrame, pred_df: pd.DataFrame) -> pd.DataFrame:
@@ -55,12 +60,24 @@ def _align_gt_and_pred(gt_df: pd.DataFrame, pred_df: pd.DataFrame) -> pd.DataFra
     )
 
 
-def compute_aid_metrics(gt_df: pd.DataFrame, pred_df: pd.DataFrame) -> dict[str, Any]:
-    """Compute exact-pair incident-level DR/MTTD, interval FAR, PI, ROC-AUC, and wave FA."""
-    merged = _align_gt_and_pred(gt_df, pred_df)
-    model_name = str(merged["model_name"].iloc[0])
+def _compute_confusion_matrix_counts(merged: pd.DataFrame) -> dict[str, int]:
+    """Compute interval-pair level confusion matrix counts from aligned GT and predictions."""
+    is_inc = merged["is_incident"] == 1
+    pred_inc = merged["pred_incident"] == 1
+    return {
+        "TP": int((is_inc & pred_inc).sum()),
+        "FP": int((~is_inc & pred_inc).sum()),
+        "TN": int((~is_inc & ~pred_inc).sum()),
+        "FN": int((is_inc & ~pred_inc).sum()),
+    }
 
-    pi_weights = load_config()["evaluation"]["pi_weights"]
+
+def _compute_aid_metrics_from_aligned(
+    merged: pd.DataFrame,
+    model_name: str,
+    pi_weights: dict[str, Any],
+) -> dict[str, Any]:
+    """Compute AID metrics and confusion matrix counts from pre-aligned GT & prediction rows."""
     n_w = float(pi_weights["n"])
     p_w = float(pi_weights["p"])
     q_w = float(pi_weights["q"])
@@ -89,10 +106,10 @@ def compute_aid_metrics(gt_df: pd.DataFrame, pred_df: pd.DataFrame) -> dict[str,
     dr_pct = (detected_incidents / total_incidents) * 100.0 if total_incidents > 0 else 0.0
     mttd_s: float | None = float(np.mean(detection_delays)) if detection_delays else None
 
-    # Interval-level FAR across all non-incident rows
-    non_inc_df = merged[merged["is_incident"] == 0]
-    non_inc_intervals = len(non_inc_df)
-    false_alarms = int((non_inc_df["pred_incident"] == 1).sum())
+    # Interval-pair confusion matrix & FAR across all non-incident rows
+    cm = _compute_confusion_matrix_counts(merged)
+    non_inc_intervals = cm["FP"] + cm["TN"]
+    false_alarms = cm["FP"]
     far_pct = (false_alarms / non_inc_intervals) * 100.0 if non_inc_intervals > 0 else 0.0
 
     # Performance Index (lower is better; floor zero terms to avoid PI collapsing to 0)
@@ -127,12 +144,196 @@ def compute_aid_metrics(gt_df: pd.DataFrame, pred_df: pd.DataFrame) -> dict[str,
         "detected_incidents": detected_incidents,
         "false_alarms": false_alarms,
         "non_incident_intervals": non_inc_intervals,
+        "TP": cm["TP"],
+        "FP": cm["FP"],
+        "TN": cm["TN"],
+        "FN": cm["FN"],
         "DR_pct": float(dr_pct),
         "FAR_pct": float(far_pct),
         "MTTD_s": mttd_s,
         "PI": pi_val,
         "ROC_AUC": roc_auc,
         "wave_false_alarms": wave_false_alarms,
+    }
+
+
+def compute_confusion_matrix(gt_df: pd.DataFrame, pred_df: pd.DataFrame) -> dict[str, int]:
+    """Compute interval-pair level confusion matrix counts (TP, FP, TN, FN)."""
+    merged = _align_gt_and_pred(gt_df, pred_df)
+    return _compute_confusion_matrix_counts(merged)
+
+
+def compute_aid_metrics(gt_df: pd.DataFrame, pred_df: pd.DataFrame) -> dict[str, Any]:
+    """Compute exact-pair incident-level DR/MTTD, interval FAR, CM, PI, ROC-AUC, and wave FA."""
+    merged = _align_gt_and_pred(gt_df, pred_df)
+    model_name = str(merged["model_name"].iloc[0])
+    pi_weights = load_config()["evaluation"]["pi_weights"]
+    return _compute_aid_metrics_from_aligned(merged, model_name=model_name, pi_weights=pi_weights)
+
+
+def _classify_scenario_group(scenario_id: str) -> str:
+    """Classify scenario_id into vn_standard, vn_bad, or unknown."""
+    if scenario_id == "vn_standard" or scenario_id.startswith("vn_standard_"):
+        return "vn_standard"
+    if scenario_id == "vn_bad" or scenario_id.startswith("vn_bad_"):
+        return "vn_bad"
+    return "unknown"
+
+
+def _classify_flow_level(
+    scenario_id: str,
+    sensor_mean_flows: dict[str, float] | None,
+    demand_levels_vph: dict[str, Any],
+) -> str:
+    """Classify traffic flow level using scenario_id token first, then sensor mean flow fallback."""
+    tokens = scenario_id.split("_")
+    for level in ("low", "medium", "high"):
+        if level in tokens:
+            return level
+
+    if sensor_mean_flows is not None and scenario_id in sensor_mean_flows:
+        mean_flow = sensor_mean_flows[scenario_id]
+        configured_levels = {
+            str(level): float(vph)
+            for level, vph in demand_levels_vph.items()
+            if str(level) in ("low", "medium", "high")
+        }
+        if configured_levels:
+            # Break exact midpoint ties toward higher demand level (matches [2700, 4400) -> medium, >= 4400 -> high)
+            return min(
+                configured_levels.items(),
+                key=lambda item: (abs(mean_flow - item[1]), -item[1]),
+            )[0]
+
+    return "unknown"
+
+
+def _infer_incident_type_from_scenario_id(scenario_id: str) -> str:
+    """Fallback incident type inference from scenario_id suffix/tokens when scenario has 0 positive rows."""
+    tokens = scenario_id.split("_")
+    if "acc2" in tokens or scenario_id == "accident_2lanes" or scenario_id.endswith("_accident_2lanes"):
+        return "accident_2lanes"
+    if "brk1" in tokens or scenario_id == "breakdown_1lane" or scenario_id.endswith("_breakdown_1lane"):
+        return "breakdown_1lane"
+    return "none"
+
+
+def _build_incident_type_slices(merged: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """Build per-incident-type aligned slices preserving non-incident background intervals per scenario."""
+    buckets: dict[str, list[pd.DataFrame]] = {inc_type: [] for inc_type in _INCIDENT_TYPE_ORDER}
+
+    for scenario_id, scn_df in merged.groupby("scenario_id", sort=True):
+        scn_str = str(scenario_id)
+        pos_df = scn_df[scn_df["is_incident"] == 1]
+        if pos_df.empty:
+            inferred = _infer_incident_type_from_scenario_id(scn_str)
+            if inferred in buckets:
+                buckets[inferred].append(scn_df)
+            continue
+
+        unique_types = [
+            str(t)
+            for t in pos_df["incident_type"].astype(str).unique().tolist()
+            if str(t) in _INCIDENT_TYPE_ORDER
+        ]
+        if len(unique_types) == 1:
+            buckets[unique_types[0]].append(scn_df)
+        elif len(unique_types) > 1:
+            neg_df = scn_df[scn_df["is_incident"] == 0]
+            for inc_type in unique_types:
+                type_pos = pos_df[pos_df["incident_type"].astype(str) == inc_type]
+                combined = pd.concat([type_pos, neg_df], ignore_index=True)
+                buckets[inc_type].append(combined)
+
+    slices: dict[str, pd.DataFrame] = {}
+    for inc_type in _INCIDENT_TYPE_ORDER:
+        parts = buckets[inc_type]
+        if parts:
+            slices[inc_type] = (
+                pd.concat(parts, ignore_index=True)
+                .sort_values(["scenario_id", "pair_id", "timestamp"], kind="mergesort")
+                .reset_index(drop=True)
+            )
+    return slices
+
+
+def compute_segmented_aid_metrics(
+    gt_df: pd.DataFrame,
+    pred_df: pd.DataFrame,
+    sensor_df: pd.DataFrame | None = None,
+) -> dict[str, Any]:
+    """Compute overall and segmented AID metrics across scenario group, incident type, and flow level."""
+    merged = _align_gt_and_pred(gt_df, pred_df)
+    model_name = str(merged["model_name"].iloc[0])
+
+    cfg = load_config()
+    pi_weights = cfg["evaluation"]["pi_weights"]
+    demand_levels_vph = cfg["simulation"]["demand_levels_vph"]
+
+    sensor_mean_flows: dict[str, float] | None = None
+    if sensor_df is not None:
+        validate_sensor_data(sensor_df)
+        gt_scenarios = set(merged["scenario_id"].astype(str).unique().tolist())
+        sensor_scenarios = set(sensor_df["scenario_id"].astype(str).unique().tolist())
+        if sensor_scenarios != gt_scenarios:
+            raise ValueError(
+                "sensor_df scenario_id set does not match ground_truth/predictions: "
+                f"sensor={sorted(sensor_scenarios)}, eval={sorted(gt_scenarios)}"
+            )
+        sensor_mean_flows = {
+            str(scn_id): float(mean_val)
+            for scn_id, mean_val in sensor_df.groupby("scenario_id", sort=True)["flow_vph"].mean().items()
+        }
+
+    overall = _compute_aid_metrics_from_aligned(merged, model_name=model_name, pi_weights=pi_weights)
+
+    scenario_ids_str = merged["scenario_id"].astype(str)
+
+    # 1. By scenario group (vn_standard vs vn_bad)
+    scn_group_series = scenario_ids_str.map(_classify_scenario_group)
+    by_scenario_group: dict[str, dict[str, Any]] = {}
+    for group_key in _SCENARIO_GROUP_ORDER:
+        slice_df = merged[scn_group_series == group_key]
+        if not slice_df.empty:
+            by_scenario_group[group_key] = _compute_aid_metrics_from_aligned(
+                slice_df.reset_index(drop=True),
+                model_name=model_name,
+                pi_weights=pi_weights,
+            )
+
+    # 2. By incident type (breakdown_1lane vs accident_2lanes)
+    incident_slices = _build_incident_type_slices(merged)
+    by_incident_type: dict[str, dict[str, Any]] = {
+        inc_type: _compute_aid_metrics_from_aligned(
+            slice_df,
+            model_name=model_name,
+            pi_weights=pi_weights,
+        )
+        for inc_type, slice_df in incident_slices.items()
+    }
+
+    # 3. By traffic flow level (low, medium, high)
+    flow_map = {
+        scn_id: _classify_flow_level(scn_id, sensor_mean_flows, demand_levels_vph)
+        for scn_id in scenario_ids_str.unique().tolist()
+    }
+    flow_series = scenario_ids_str.map(flow_map)
+    by_flow_level: dict[str, dict[str, Any]] = {}
+    for flow_key in _FLOW_LEVEL_ORDER:
+        slice_df = merged[flow_series == flow_key]
+        if not slice_df.empty:
+            by_flow_level[flow_key] = _compute_aid_metrics_from_aligned(
+                slice_df.reset_index(drop=True),
+                model_name=model_name,
+                pi_weights=pi_weights,
+            )
+
+    return {
+        "model_name": model_name,
+        "overall": overall,
+        "by_scenario_group": by_scenario_group,
+        "by_incident_type": by_incident_type,
+        "by_flow_level": by_flow_level,
     }
 
 

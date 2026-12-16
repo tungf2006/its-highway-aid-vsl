@@ -7,14 +7,25 @@ import pandas as pd
 import pytest
 
 from src.common.config import STATION_PAIRS, load_config
+from src.common.mock_data import MockScenarioSpec, generate_mock_datasets
 from src.common.schemas import (
     GROUND_TRUTH_COLUMNS,
     PREDICTION_COLUMNS,
     VSL_COMPARISON_COLUMNS,
 )
+from src.tv3_california.algorithms import (
+    California8Detector,
+    CaliforniaOriginalDetector,
+)
 from src.tv5_eval_dashboard.metrics import (
+    _PI_DR_FLOOR,
+    _PI_FAR_FLOOR,
+    _PI_MTTD_FALLBACK_S,
+    _PI_MTTD_FLOOR,
     compute_aid_metrics,
+    compute_confusion_matrix,
     compute_roc_data,
+    compute_segmented_aid_metrics,
     compute_vsl_kpi_summary,
 )
 
@@ -408,3 +419,454 @@ def test_multi_incident_mttd_average_and_zero_delay_detection() -> None:
     assert metrics_spam["MTTD_s"] == pytest.approx(0.0)
     assert metrics_clean["MTTD_s"] == pytest.approx(30.0)
     assert metrics_spam["PI"] > metrics_clean["PI"]
+
+
+_EXPECTED_METRIC_KEYS: frozenset[str] = frozenset(
+    {
+        "model_name",
+        "total_incidents",
+        "detected_incidents",
+        "false_alarms",
+        "non_incident_intervals",
+        "TP",
+        "FP",
+        "TN",
+        "FN",
+        "DR_pct",
+        "FAR_pct",
+        "MTTD_s",
+        "PI",
+        "ROC_AUC",
+        "wave_false_alarms",
+    }
+)
+_COUNT_METRIC_KEYS: tuple[str, ...] = (
+    "total_incidents",
+    "detected_incidents",
+    "false_alarms",
+    "non_incident_intervals",
+    "TP",
+    "FP",
+    "TN",
+    "FN",
+    "wave_false_alarms",
+)
+
+
+def _assert_metrics_dict_equal(actual: dict[str, object], expected: dict[str, object]) -> None:
+    assert set(actual.keys()) == set(expected.keys())
+    for key, exp_val in expected.items():
+        act_val = actual[key]
+        if isinstance(exp_val, float):
+            assert act_val == pytest.approx(exp_val)
+        else:
+            assert act_val == exp_val
+
+
+def test_pi_floor_constants_and_aid_metrics_confusion_counts() -> None:
+    """Verify preserved PI constants and interval-level TP/FP/TN/FN counts on compute_aid_metrics."""
+    assert _PI_DR_FLOOR == pytest.approx(0.001)
+    assert _PI_FAR_FLOOR == pytest.approx(0.01)
+    assert _PI_MTTD_FLOOR == pytest.approx(15.0)
+    assert _PI_MTTD_FALLBACK_S == pytest.approx(3600.0)
+
+    gt_df = _build_synthetic_gt(
+        scenario_id="scn_cm",
+        incidents=[
+            {
+                "incident_id": "INC_CM1",
+                "incident_type": "accident_2lanes",
+                "pair_id": "P04",
+                "start_t": 600,
+                "end_t": 720,  # 5 intervals on P04
+            }
+        ],
+        wave_pair_times={("P07", 570)},
+    )
+    pred_df = _build_predictions_from_gt(
+        gt_df,
+        confirmed_keys={
+            ("scn_cm", 630, "P04"),  # TP
+            ("scn_cm", 660, "P04"),  # TP
+            ("scn_cm", 570, "P07"),  # FP (wave)
+            ("scn_cm", 600, "P03"),  # FP (regular)
+        },
+        tentative_keys={("scn_cm", 600, "P04"), ("scn_cm", 690, "P05")},
+        model_name="cal_8",
+    )
+
+    metrics = compute_aid_metrics(gt_df, pred_df)
+    cm = compute_confusion_matrix(gt_df, pred_df)
+
+    assert set(cm.keys()) == {"TP", "FP", "TN", "FN"}
+    for key in ("TP", "FP", "TN", "FN"):
+        assert isinstance(metrics[key], int) and not isinstance(metrics[key], bool)
+        assert isinstance(cm[key], int) and not isinstance(cm[key], bool)
+        assert metrics[key] == cm[key]
+
+    pos_rows = int((gt_df["is_incident"] == 1).sum())
+    non_inc_rows = int((gt_df["is_incident"] == 0).sum())
+    assert cm == {"TP": 2, "FP": 2, "TN": non_inc_rows - 2, "FN": pos_rows - 2}
+    assert metrics["FP"] == metrics["false_alarms"]
+    assert metrics["FP"] + metrics["TN"] == metrics["non_incident_intervals"]
+    assert metrics["TP"] + metrics["FN"] == pos_rows
+    assert metrics["TP"] + metrics["FP"] + metrics["TN"] + metrics["FN"] == len(gt_df)
+
+
+def test_compute_confusion_matrix_edge_cases_and_multi_scenario_sums() -> None:
+    """Confusion matrix edge cases: zero alerts, single-class GT, tentative alarms, and sums."""
+    gt_a = _build_synthetic_gt(
+        scenario_id="scn_a",
+        timestamps=[570, 600, 630, 660],
+        incidents=[
+            {
+                "incident_id": "INC_A",
+                "incident_type": "accident_2lanes",
+                "pair_id": "P02",
+                "start_t": 600,
+                "end_t": 660,  # 3 positive intervals
+            }
+        ],
+        wave_pair_times={("P05", 570), ("P05", 600)},
+    )
+    gt_b = _build_synthetic_gt(
+        scenario_id="scn_b",
+        timestamps=[570, 600, 630, 660],
+        incidents=[
+            {
+                "incident_id": "INC_B",
+                "incident_type": "breakdown_1lane",
+                "pair_id": "P06",
+                "start_t": 600,
+                "end_t": 630,  # 2 positive intervals
+            }
+        ],
+    )
+
+    # 1. Zero alerts -> TP=0, FP=0, TN=non_inc, FN=pos
+    zero_pred_a = _build_predictions_from_gt(gt_a, confirmed_keys=set(), model_name="cal_7")
+    assert compute_confusion_matrix(gt_a, zero_pred_a) == {
+        "TP": 0,
+        "FP": 0,
+        "TN": len(gt_a) - 3,
+        "FN": 3,
+    }
+
+    # 2. Single-class ground truth (all is_incident == 0)
+    gt_clean = _build_synthetic_gt(scenario_id="scn_clean", timestamps=[570, 600, 630], incidents=[])
+    pred_clean_zero = _build_predictions_from_gt(gt_clean, confirmed_keys=set(), model_name="cal_7")
+    pred_clean_fa = _build_predictions_from_gt(
+        gt_clean,
+        confirmed_keys={("scn_clean", 600, "P01"), ("scn_clean", 630, "P04")},
+        tentative_keys={("scn_clean", 570, "P01")},
+        model_name="cal_7",
+    )
+    assert compute_confusion_matrix(gt_clean, pred_clean_zero) == {
+        "TP": 0,
+        "FP": 0,
+        "TN": len(gt_clean),
+        "FN": 0,
+    }
+    assert compute_confusion_matrix(gt_clean, pred_clean_fa) == {
+        "TP": 0,
+        "FP": 2,
+        "TN": len(gt_clean) - 2,
+        "FN": 0,
+    }
+
+    # 3. Tentative (alarm_state=1) vs Confirmed (alarm_state=2) + compression-wave rows
+    pred_a = _build_predictions_from_gt(
+        gt_a,
+        confirmed_keys={
+            ("scn_a", 630, "P02"),  # TP
+            ("scn_a", 570, "P05"),  # FP on wave row
+        },
+        tentative_keys={
+            ("scn_a", 600, "P02"),  # incident row, tentative -> FN
+            ("scn_a", 600, "P05"),  # wave non-incident row, tentative -> TN
+            ("scn_a", 630, "P08"),  # non-incident row, tentative -> TN
+        },
+        model_name="cal_8",
+    )
+    cm_a = compute_confusion_matrix(gt_a, pred_a)
+    assert cm_a == {"TP": 1, "FP": 1, "TN": len(gt_a) - 4, "FN": 2}
+
+    # 4. Multi-scenario sums equal elementwise sum of per-scenario confusion matrices
+    pred_b = _build_predictions_from_gt(
+        gt_b,
+        confirmed_keys={("scn_b", 600, "P06"), ("scn_b", 630, "P06"), ("scn_b", 570, "P01")},
+        model_name="cal_8",
+    )
+    cm_b = compute_confusion_matrix(gt_b, pred_b)
+    assert cm_b == {"TP": 2, "FP": 1, "TN": len(gt_b) - 3, "FN": 0}
+
+    gt_both = pd.concat([gt_a, gt_b], ignore_index=True)
+    pred_both = pd.concat([pred_a, pred_b], ignore_index=True)
+    cm_both = compute_confusion_matrix(gt_both, pred_both)
+    metrics_both = compute_aid_metrics(gt_both, pred_both)
+    for key in ("TP", "FP", "TN", "FN"):
+        assert cm_both[key] == cm_a[key] + cm_b[key]
+        assert metrics_both[key] == cm_both[key]
+
+
+@pytest.mark.parametrize(
+    "detector_cls",
+    [CaliforniaOriginalDetector, California8Detector],
+)
+def test_compute_segmented_aid_metrics_all_mock_scenarios_with_real_detectors(
+    detector_cls: type[CaliforniaOriginalDetector] | type[California8Detector],
+) -> None:
+    """Segmented breakdowns across all 3 mock scenarios using real California detectors."""
+    sensor_df, gt_df, _vsl_df = generate_mock_datasets(duration_s=3600, seed=42)
+    assert set(gt_df["scenario_id"].unique()) == {
+        "vn_standard_medium_acc2",
+        "vn_bad_high_acc2",
+        "vn_bad_low_brk1",
+    }
+
+    pred_df = detector_cls().detect_batch(sensor_df)
+    expected_overall = compute_aid_metrics(gt_df, pred_df)
+
+    seg = compute_segmented_aid_metrics(gt_df, pred_df)
+    seg_with_sensor = compute_segmented_aid_metrics(gt_df, pred_df, sensor_df=sensor_df)
+
+    assert set(seg.keys()) == {
+        "model_name",
+        "overall",
+        "by_scenario_group",
+        "by_incident_type",
+        "by_flow_level",
+    }
+    assert seg["model_name"] == expected_overall["model_name"]
+    _assert_metrics_dict_equal(seg["overall"], expected_overall)
+    _assert_metrics_dict_equal(seg_with_sensor["overall"], expected_overall)
+
+    assert list(seg["by_scenario_group"].keys()) == ["vn_standard", "vn_bad"]
+    assert list(seg["by_incident_type"].keys()) == ["breakdown_1lane", "accident_2lanes"]
+    assert list(seg["by_flow_level"].keys()) == ["low", "medium", "high"]
+
+    for breakdown_name in ("by_scenario_group", "by_incident_type", "by_flow_level"):
+        breakdown = seg[breakdown_name]
+        assert list(seg_with_sensor[breakdown_name].keys()) == list(breakdown.keys())
+        for seg_key, seg_metrics in breakdown.items():
+            assert set(seg_metrics.keys()) == _EXPECTED_METRIC_KEYS
+            assert seg_metrics["non_incident_intervals"] > 0
+            assert (
+                seg_metrics["TP"] + seg_metrics["FP"] + seg_metrics["TN"] + seg_metrics["FN"]
+                > 0
+            )
+            _assert_metrics_dict_equal(seg_with_sensor[breakdown_name][seg_key], seg_metrics)
+
+        for count_key in _COUNT_METRIC_KEYS:
+            assert sum(m[count_key] for m in breakdown.values()) == expected_overall[count_key]
+
+    # Direct single-scenario consistency checks
+    std_gt = gt_df[gt_df["scenario_id"] == "vn_standard_medium_acc2"].copy()
+    std_pred = pred_df[pred_df["scenario_id"] == "vn_standard_medium_acc2"].copy()
+    _assert_metrics_dict_equal(
+        seg["by_scenario_group"]["vn_standard"],
+        compute_aid_metrics(std_gt, std_pred),
+    )
+    _assert_metrics_dict_equal(
+        seg["by_flow_level"]["medium"],
+        compute_aid_metrics(std_gt, std_pred),
+    )
+
+    low_gt = gt_df[gt_df["scenario_id"] == "vn_bad_low_brk1"].copy()
+    low_pred = pred_df[pred_df["scenario_id"] == "vn_bad_low_brk1"].copy()
+    _assert_metrics_dict_equal(
+        seg["by_incident_type"]["breakdown_1lane"],
+        compute_aid_metrics(low_gt, low_pred),
+    )
+    _assert_metrics_dict_equal(
+        seg["by_flow_level"]["low"],
+        compute_aid_metrics(low_gt, low_pred),
+    )
+
+
+def test_compute_segmented_aid_metrics_sensor_flow_fallback_and_synthetic_incident_cases() -> None:
+    """Test sensor_df flow-level fallback and multi-incident / zero-incident segmentation."""
+    custom_scenarios = [
+        MockScenarioSpec(
+            scenario_id="vn_standard_case_a",
+            behavior="vn_standard",
+            demand_level="low",
+            base_flow_vph=1800.0,
+            base_speed_kmh=96.0,
+            base_occ_pct=9.0,
+            incident_id="INC_C1",
+            incident_type="breakdown_1lane",
+            incident_pair_id="P02",
+            incident_start_t=900,
+            incident_end_t=1500,
+        ),
+        MockScenarioSpec(
+            scenario_id="vn_bad_case_b",
+            behavior="vn_bad",
+            demand_level="medium",
+            base_flow_vph=3600.0,
+            base_speed_kmh=92.0,
+            base_occ_pct=13.5,
+            incident_id="INC_C2",
+            incident_type="accident_2lanes",
+            incident_pair_id="P04",
+            incident_start_t=900,
+            incident_end_t=1500,
+        ),
+        MockScenarioSpec(
+            scenario_id="vn_bad_case_c",
+            behavior="vn_bad",
+            demand_level="high",
+            base_flow_vph=5200.0,
+            base_speed_kmh=84.0,
+            base_occ_pct=16.5,
+            incident_id="INC_C3",
+            incident_type="accident_2lanes",
+            incident_pair_id="P05",
+            incident_start_t=900,
+            incident_end_t=1500,
+            has_compression_wave=True,
+        ),
+    ]
+    sensor_df, gt_df, _vsl_df = generate_mock_datasets(
+        duration_s=2100,
+        seed=7,
+        scenarios=custom_scenarios,
+    )
+    pred_df = California8Detector().detect_batch(sensor_df)
+
+    # Without sensor_df, scenario_ids lacking low/medium/high tokens map to "unknown"
+    seg_without_sensor = compute_segmented_aid_metrics(gt_df, pred_df)
+    assert list(seg_without_sensor["by_flow_level"].keys()) == ["unknown"]
+    assert seg_without_sensor["by_flow_level"]["unknown"]["total_incidents"] == 3
+
+    # With sensor_df, mean flow_vph (~1800 / 3600 / 5200) classifies into low / medium / high
+    seg_with_sensor = compute_segmented_aid_metrics(gt_df, pred_df, sensor_df=sensor_df)
+    assert list(seg_with_sensor["by_flow_level"].keys()) == ["low", "medium", "high"]
+    assert seg_with_sensor["by_flow_level"]["low"]["total_incidents"] == 1
+    assert seg_with_sensor["by_flow_level"]["medium"]["total_incidents"] == 1
+    assert seg_with_sensor["by_flow_level"]["high"]["total_incidents"] == 1
+    assert seg_with_sensor["by_incident_type"]["breakdown_1lane"]["total_incidents"] == 1
+    assert seg_with_sensor["by_incident_type"]["accident_2lanes"]["total_incidents"] == 2
+
+    # Multi-incident within a single scenario pairs each type with background non-incident rows
+    gt_multi = _build_synthetic_gt(
+        scenario_id="custom_multi_scn",
+        timestamps=[570, 600, 630, 660, 690],
+        incidents=[
+            {
+                "incident_id": "INC_M1",
+                "incident_type": "breakdown_1lane",
+                "pair_id": "P01",
+                "start_t": 600,
+                "end_t": 630,
+            },
+            {
+                "incident_id": "INC_M2",
+                "incident_type": "accident_2lanes",
+                "pair_id": "P07",
+                "start_t": 630,
+                "end_t": 690,
+            },
+        ],
+    )
+    pred_multi = _build_predictions_from_gt(
+        gt_multi,
+        confirmed_keys={
+            ("custom_multi_scn", 600, "P01"),
+            ("custom_multi_scn", 660, "P07"),
+            ("custom_multi_scn", 570, "P03"),  # shared background FA
+        },
+        model_name="cal_8",
+    )
+    seg_multi = compute_segmented_aid_metrics(gt_multi, pred_multi)
+    assert list(seg_multi["by_scenario_group"].keys()) == ["unknown"]
+    assert list(seg_multi["by_incident_type"].keys()) == ["breakdown_1lane", "accident_2lanes"]
+    expected_bg = int((gt_multi["is_incident"] == 0).sum())
+    for itype in ("breakdown_1lane", "accident_2lanes"):
+        assert seg_multi["by_incident_type"][itype]["total_incidents"] == 1
+        assert seg_multi["by_incident_type"][itype]["detected_incidents"] == 1
+        assert seg_multi["by_incident_type"][itype]["non_incident_intervals"] == expected_bg
+        assert seg_multi["by_incident_type"][itype]["FP"] == 1
+
+    # Zero-incident scenarios: suffix fallback ("acc2") vs excluded ("scn_clean")
+    gt_zero_acc2 = _build_synthetic_gt(
+        scenario_id="vn_standard_low_acc2",
+        timestamps=[570, 600],
+        incidents=[],
+    )
+    pred_zero_acc2 = _build_predictions_from_gt(gt_zero_acc2, confirmed_keys=set(), model_name="cal_8")
+    seg_zero_acc2 = compute_segmented_aid_metrics(gt_zero_acc2, pred_zero_acc2)
+    assert list(seg_zero_acc2["by_incident_type"].keys()) == ["accident_2lanes"]
+    assert seg_zero_acc2["by_incident_type"]["accident_2lanes"]["total_incidents"] == 0
+
+    gt_zero_none = _build_synthetic_gt(scenario_id="scn_clean", timestamps=[570, 600], incidents=[])
+    pred_zero_none = _build_predictions_from_gt(gt_zero_none, confirmed_keys=set(), model_name="cal_8")
+    seg_zero_none = compute_segmented_aid_metrics(gt_zero_none, pred_zero_none)
+    assert seg_zero_none["by_incident_type"] == {}
+
+
+def test_metrics_strict_schema_and_alignment_validation_errors() -> None:
+    """Data Contract / schema validation errors raise ValueError across all metrics entrypoints."""
+    sensor_df, gt_df, _vsl_df = generate_mock_datasets(duration_s=600, seed=42)
+    pred_df = California8Detector().detect_batch(sensor_df)
+
+    # 1. Empty DataFrames
+    for fn in (compute_aid_metrics, compute_confusion_matrix, compute_segmented_aid_metrics):
+        with pytest.raises(ValueError, match="empty"):
+            fn(gt_df.iloc[0:0].copy(), pred_df)
+        with pytest.raises(ValueError, match="empty"):
+            fn(gt_df, pred_df.iloc[0:0].copy())
+
+    with pytest.raises(ValueError, match="empty"):
+        compute_segmented_aid_metrics(gt_df, pred_df, sensor_df=sensor_df.iloc[0:0].copy())
+
+    # 2. Invalid alarm_state / pred_incident / state-prediction invariant
+    bad_alarm = pred_df.copy()
+    bad_alarm.loc[0, "alarm_state"] = 3
+    with pytest.raises(ValueError, match="alarm_state"):
+        compute_confusion_matrix(gt_df, bad_alarm)
+
+    bad_pred_inc = pred_df.copy()
+    bad_pred_inc.loc[0, "pred_incident"] = 2
+    with pytest.raises(ValueError, match="pred_incident"):
+        compute_segmented_aid_metrics(gt_df, bad_pred_inc)
+
+    bad_invariant = pred_df.copy()
+    bad_invariant.loc[0, "alarm_state"] = 2
+    bad_invariant.loc[0, "pred_incident"] = 0
+    with pytest.raises(ValueError, match="invariant"):
+        compute_aid_metrics(gt_df, bad_invariant)
+
+    # 3. Unaligned gt_df / pred_df and multi-model pred_df
+    unaligned_pred = pred_df.iloc[:-1].copy()
+    with pytest.raises(ValueError, match="align"):
+        compute_confusion_matrix(gt_df, unaligned_pred)
+    with pytest.raises(ValueError, match="align"):
+        compute_segmented_aid_metrics(gt_df, unaligned_pred)
+
+    pred_two_models = pd.concat(
+        [pred_df, CaliforniaOriginalDetector().detect_batch(sensor_df)],
+        ignore_index=True,
+    )
+    with pytest.raises(ValueError, match="model_name"):
+        compute_confusion_matrix(gt_df, pred_two_models)
+    with pytest.raises(ValueError, match="model_name"):
+        compute_segmented_aid_metrics(gt_df, pred_two_models)
+
+    # 4. Invalid sensor_df and scenario_id mismatch between sensor_df and gt_df
+    bad_sensor_flow = sensor_df.copy()
+    bad_sensor_flow.loc[0, "flow_vph"] = -5.0
+    with pytest.raises(ValueError, match="flow_vph"):
+        compute_segmented_aid_metrics(gt_df, pred_df, sensor_df=bad_sensor_flow)
+
+    sensor_missing_scn = sensor_df[sensor_df["scenario_id"] != "vn_bad_low_brk1"].copy()
+    with pytest.raises(ValueError, match="scenario_id"):
+        compute_segmented_aid_metrics(gt_df, pred_df, sensor_df=sensor_missing_scn)
+
+    sensor_extra_scn = sensor_df.copy()
+    extra_rows = sensor_df[sensor_df["scenario_id"] == "vn_bad_low_brk1"].copy()
+    extra_rows["scenario_id"] = "vn_bad_extra_brk1"
+    sensor_extra_scn = pd.concat([sensor_extra_scn, extra_rows], ignore_index=True)
+    with pytest.raises(ValueError, match="scenario_id"):
+        compute_segmented_aid_metrics(gt_df, pred_df, sensor_df=sensor_extra_scn)
