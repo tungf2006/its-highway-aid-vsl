@@ -105,9 +105,7 @@ class VirtualLoopAggregator:
         if not scenario_id.strip():
             raise ValueError("scenario_id must be a non-empty string")
         if sampling_interval_s <= 0 or sampling_interval_s % SAMPLING_INTERVAL_S != 0:
-            raise ValueError(
-                f"sampling_interval_s must be a positive multiple of {SAMPLING_INTERVAL_S}s"
-            )
+            raise ValueError(f"sampling_interval_s must be a positive multiple of {SAMPLING_INTERVAL_S}s")
         if fps <= 0.0:
             raise ValueError(f"fps must be > 0, got {fps}")
         if frame_stride < 1:
@@ -202,9 +200,7 @@ class VirtualLoopAggregator:
                     if est_speed is not None:
                         self._station_speeds[(timestamp, zone.station_id)].append(est_speed)
 
-            if self.emergency_zone is not None and self.emergency_zone.contains(
-                det.cx_norm, det.cy_norm
-            ):
+            if self.emergency_zone is not None and self.emergency_zone.contains(det.cx_norm, det.cy_norm):
                 self._emergency_tracks[timestamp].add(det.track_id)
 
             self._prev_positions[det.track_id] = (frame_idx, det.cx_norm, det.cy_norm)
@@ -212,9 +208,7 @@ class VirtualLoopAggregator:
         for zone in zones:
             hits = zone_lane_hits[zone.station_id]
             if hits:
-                self._occupied_lane_fracs[(timestamp, zone.station_id)] += (
-                    len(hits) / float(zone.num_lanes)
-                )
+                self._occupied_lane_fracs[(timestamp, zone.station_id)] += len(hits) / float(zone.num_lanes)
 
     def to_dataframe(self) -> pd.DataFrame:
         """Export aggregated 30s virtual-loop measurements validated against Data Contract."""
@@ -300,8 +294,8 @@ def extract_virtual_loop_csv_from_video(
     Requires optional video dependencies (``pip install -r requirements-video.txt``).
     """
     try:
-        import cv2  # type: ignore[import-not-found]
-        from ultralytics import YOLO  # type: ignore[import-not-found]
+        import cv2
+        from ultralytics import YOLO
     except ImportError as exc:
         raise ImportError(
             "Video extraction requires opencv-python and ultralytics. "
@@ -355,7 +349,7 @@ def extract_virtual_loop_csv_from_video(
                     boxes_xyxy = results[0].boxes.xyxy.cpu().numpy()
                     track_ids = results[0].boxes.id.int().cpu().tolist()
                     cls_ids = results[0].boxes.cls.int().cpu().tolist()
-                    for (x1, y1, x2, y2), tid, cid in zip(boxes_xyxy, track_ids, cls_ids):
+                    for (x1, y1, x2, y2), tid, cid in zip(boxes_xyxy, track_ids, cls_ids, strict=True):
                         cx_norm = float(((x1 + x2) * 0.5) / max(1, width))
                         cy_norm = float(((y1 + y2) * 0.5) / max(1, height))
                         detections.append(

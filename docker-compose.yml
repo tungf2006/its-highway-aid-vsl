@@ -1,0 +1,11 @@
+services:
+  tmc-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: its-tmc-dashboard
+    ports:
+      - "8501:8501"
+    environment:
+      - ITS_AUTO_BOOTSTRAP_DEMO=1
+    restart: unless-stopped

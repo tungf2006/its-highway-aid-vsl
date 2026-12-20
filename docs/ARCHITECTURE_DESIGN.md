@@ -55,7 +55,7 @@ flowchart LR
         csv_s2r[("outputs/sim_to_real/\npredictions_video_*.csv\nadvisory_vsl_video.csv")]
     end
 
-    tv5["TV 5: Evaluation & TMC Dashboard\nmetrics.py (DR, FAR, MTTD, PI, ROC)\nStreamlit app.py (4 Tabs + Replay + CCTV)"]
+    tv5["TV 5: Evaluation & TMC Dashboard\nmetrics.py (DR, FAR, MTTD, PI, ROC/PR, CI, McNemar)\ncalibration.py + drift.py + error_analysis.py\nmanifest.py + run_history.py + tv5_cli.py\nStreamlit app.py (4 Tabs + Replay + Presentation)"]
 
     cfg --> tv1
     cfg --> tv2
@@ -308,7 +308,22 @@ classDiagram
         <<module: src.tv5_eval_dashboard.metrics>>
         +compute_aid_metrics(gt_df, pred_df) dict
         +compute_roc_data(gt_df, pred_df) tuple
+        +compute_pr_data(gt_df, pred_df) tuple
+        +compute_aid_bootstrap_ci(gt_df, pred_df) dict
+        +compute_mcnemar_test(gt_df, pred_a, pred_b) dict
         +compute_vsl_kpi_summary(vsl_df) dict
+        +compute_vsl_safety_metrics(vsl_df) dict
+        +compute_fundamental_diagram_stats(sensor_df) dict
+    }
+
+    class TV5AnalyticsSuite {
+        <<package: src.tv5_eval_dashboard>>
+        +calibration.py (ECE, MCE, Brier, threshold opt)
+        +drift.py (PSI, KS-test vn/Sim-to-Real)
+        +error_analysis.py (Failure Case Taxonomy)
+        +manifest.py + run_history.py (SHA-256 & diff)
+        +charts/ subpackage + styles.py + ui_components.py
+        +scripts/tv5_cli.py + build_tv5_report_docx.py
     }
 
     BaseIncidentDetector <|-- CaliforniaOriginalDetector

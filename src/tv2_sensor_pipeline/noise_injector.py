@@ -55,9 +55,7 @@ def inject_sensor_noise(
     validated against Data Contract v1.0.
     """
     if level not in NOISE_PROFILES:
-        raise ValueError(
-            f"Unknown noise level: {level!r}. Expected one of {sorted(NOISE_PROFILES)}"
-        )
+        raise ValueError(f"Unknown noise level: {level!r}. Expected one of {sorted(NOISE_PROFILES)}")
 
     validate_sensor_data(sensor_df)
     profile = NOISE_PROFILES[level]

@@ -79,9 +79,7 @@ class _FakeTraCI:
 
 
 def test_build_sumo_xml_12_segment_topology(tmp_path: Path) -> None:
-    paths = build_sumo_xml_files(
-        output_dir=tmp_path, behavior="vn_bad", demand_level="medium"
-    )
+    paths = build_sumo_xml_files(output_dir=tmp_path, behavior="vn_bad", demand_level="medium")
     assert set(paths.keys()) == {"nodes", "edges", "routes", "detectors", "sumocfg"}
     for file_path in paths.values():
         assert file_path.is_file()
@@ -142,9 +140,7 @@ def test_build_sumo_xml_12_segment_topology(tmp_path: Path) -> None:
 
 
 def test_network_builder_profiles_and_validation(tmp_path: Path) -> None:
-    std_paths = build_sumo_xml_files(
-        output_dir=tmp_path / "std", behavior="vn_standard", demand_level="low"
-    )
+    std_paths = build_sumo_xml_files(output_dir=tmp_path / "std", behavior="vn_standard", demand_level="low")
     std_routes = ET.parse(std_paths["routes"]).getroot()
     std_flow_ids = {fl.attrib["id"] for fl in std_routes.findall("flow")}
     assert "f_car" in std_flow_ids
@@ -152,9 +148,7 @@ def test_network_builder_profiles_and_validation(tmp_path: Path) -> None:
     assert "f_truck_slow_left" not in std_flow_ids
     assert "f_vn_violator" not in std_flow_ids
 
-    bad_paths = build_sumo_xml_files(
-        output_dir=tmp_path / "bad", behavior="vn_bad", demand_level="high"
-    )
+    bad_paths = build_sumo_xml_files(output_dir=tmp_path / "bad", behavior="vn_bad", demand_level="high")
     bad_routes = ET.parse(bad_paths["routes"]).getroot()
     bad_flows = {fl.attrib["id"]: fl for fl in bad_routes.findall("flow")}
     bad_vtypes = {vt.attrib["id"]: vt for vt in bad_routes.findall("vType")}

@@ -2,7 +2,7 @@
 
 > **Dự án:** Phát hiện sự cố (so sánh California cải tiến và MLP) và điều tiết tốc độ VSL trên cao tốc: Từ mô phỏng SUMO đến kiểm chứng video thực tế  
 > **Nhóm trưởng / Tech Lead:** Phan Thanh Tùng (`066206004656`) — **Phụ trách TV 5**  
-> **Mục đích tài liệu:** Cầm tay chỉ việc từ lúc cài máy đến khi xuất dữ liệu thật, mở Pull Request (PR) sạch lỗi và ghép hoàn chỉnh lên TMC Dashboard 4 tab.
+> **Mục đích tài liệu:** Cầm tay chỉ việc từ lúc cài máy đến khi xuất dữ liệu thật, mở Pull Request (PR) sạch lỗi và ghép hoàn chỉnh lên TMC Dashboard 4 tab. Xem kèm bảng phân công tổng thể & quy ước Drive tại [`docs/ITS_Team_Task_Assignment_and_Conventions.xlsx`](ITS_Team_Task_Assignment_and_Conventions.xlsx).
 
 ---
 
@@ -20,7 +20,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Chạy kiểm thử ngay để chắc chắn máy bạn chạy thông mạch **35/35 tests**:
+Chạy kiểm thử ngay để chắc chắn máy bạn chạy thông mạch toàn bộ suite (**71+ passing tests**):
 
 ```powershell
 pytest -v
@@ -120,7 +120,8 @@ run_sumo_incident_scenario(
 2. **Điểm cần nâng cấp thêm trong `src/tv1_simulation/`:**
    - Kiểm tra trực quan trên `sumo-gui`: tinh chỉnh tham số xe `vn_violator` để xe chỉ lách vào làn khẩn cấp (`lane_0`) khi tốc độ dòng chính giảm sâu (ùn tắc), tránh lấn làn khẩn cấp ngay cả khi đường trống.
    - Viết script batch runner `src/tv1_simulation/batch_runner.py` (kèm unit test trong `tests/test_tv1_simulation.py`) để chạy hàng loạt 14 kịch bản và lưu gọn vào `data/raw/`.
-3. **Bàn giao cho TV 2:** Thư mục chứa các cặp `*_e1_output.xml` và `*_incident_metadata.json` (gửi qua Google Drive/OneDrive nội bộ, không push file XML nặng lên Git).
+3. **Bàn giao cho TV 2:** Thư mục chứa các cặp `*_e1_output.xml` và `*_incident_metadata.json` (upload lên Google Drive chung thư mục `01_SUMO_Raw_XML/`, không push file XML nặng lên Git).
+4. **Phối hợp TV 4 (Sprint 4):** Chốt tên edge `seg_00..seg_11` và kiểm tra tương thích `traci.edge.setMaxSpeed()` để TV 4 chạy Closed-loop VSL trên mạng SUMO thật.
 
 ---
 
@@ -142,7 +143,7 @@ run_sumo_incident_scenario(
    ```powershell
    pip install -r requirements-video.txt
    ```
-2. Chuẩn bị **2–3 clip CCTV cao tốc cố định** (`.mp4`, thời lượng 3–5 phút/clip, có ít nhất 1 clip thông thoáng/ùn ứ nhẹ và 1 clip có sự cố/xe dừng rõ rệt). **Lưu clip tại `data/raw/` (đã được `.gitignore` chặn, tuyệt đối không commit lên Git).**
+2. Chuẩn bị **2–3 clip CCTV cao tốc cố định** (`.mp4`, thời lượng 3–5 phút/clip, có ít nhất 1 clip thông thoáng/ùn ứ nhẹ và 1 clip có sự cố/xe dừng rõ rệt). **TV 3 phối hợp tìm clip & lập bảng mốc giây sự cố thật để san tải cho TV 2; clip lưu tại Google Drive `02_CCTV_Clips/` và máy cục bộ `data/raw/` (đã được `.gitignore` chặn, tuyệt đối không commit lên Git).**
 3. Mở 1 frame đầu của từng clip để đo tọa độ chuẩn hóa `[0.0, 1.0]` cho 3 vùng ROI:
    - `upstream_zone` (`S00`, vùng gần camera, `num_lanes=3`, `meters_per_pixel ≈ 0.05–0.07`).
    - `downstream_zone` (`S01`, vùng xa camera, `num_lanes=3`, `meters_per_pixel ≈ 0.12–0.18`).
@@ -167,14 +168,14 @@ run_sumo_incident_scenario(
        frame_stride=2,
    )
    ```
-5. Gộp 2–3 clip thành 1 file `data/processed/video_sensor_data.csv`, kiểm tra bằng `validate_sensor_data()` và bàn giao cho TV 3, TV 4, TV 5.
+5. Gộp 2–3 clip thành 1 file `data/processed/video_sensor_data.csv`, kiểm tra bằng `validate_sensor_data()` và upload lên Drive `03_Processed_CSV/` bàn giao cho TV 3, TV 4, TV 5.
 
 ---
 
 ## Phần 3 — Hướng Dẫn Chi Tiết TV 3: California AID & Tối Ưu Ngưỡng (`feat/tv3-california-aid`)
 
 - **Thư mục sở hữu:** `src/tv3_california/` và `tests/test_tv3_california.py`
-- **Nhiệm vụ cốt lõi:** Đánh giá công bằng **California Gốc (`cal_orig`)**, **California #7 (`cal_7`)** và **California #8 (`cal_8`)** trên dữ liệu SUMO thật của TV 2; chạy Grid Search tối ưu ngưỡng (tránh data leakage) và lưu tham số `cal8_params.json`.
+- **Nhiệm vụ cốt lõi:** Đánh giá công bằng **California Gốc (`cal_orig`)**, **California #7 (`cal_7`)** và **California #8 (`cal_8`)** trên dữ liệu SUMO thật của TV 2; chạy Grid Search tối ưu ngưỡng (tránh data leakage), phân tích độ nhạy theo 3 mức nhiễu & sóng nén, lưu `cal8_params.json`; **đồng thời hỗ trợ TV 2 tìm 2–3 clip CCTV và lập bảng mốc giây sự cố thật (Ground Truth clip)** cho luồng Sim-to-Real.
 
 ### Bước 1: Tách tập Train/Test theo `scenario_id` & chạy Grid Search
 > **Lưu ý chống Data Leakage:** Không tune ngưỡng trên toàn bộ tập dữ liệu rồi báo cáo trên chính tập đó. Hãy tách tập kịch bản **Train** (ví dụ 8 kịch bản) để chạy Grid Search, và đánh giá bộ ngưỡng tốt nhất trên tập **Test** (4+ kịch bản còn lại) hoặc chạy cross-validation theo kịch bản.
@@ -217,14 +218,16 @@ pred_cal8.to_csv("data/outputs/predictions_cal_8.csv", index=False)
 cal8_best.save_thresholds("data/outputs/cal8_params.json")
 ```
 Làm tương tự cho `cal_orig` (`predictions_cal_orig.csv`) và `cal_7` (`predictions_cal_7.csv`).
-- **Đất diễn nghiên cứu:** Mở rộng `grid_search.py` để tối ưu thêm `(T4, T5, suppression_steps)` của `California8Detector` và phân tích bảng so sánh hiệu năng ở 3 mức nhiễu (`low`, `medium`, `high`).
+- **Đất diễn nghiên cứu:** Mở rộng `grid_search.py` để tối ưu thêm `(T4, T5, suppression_steps)` của `California8Detector` và lập bảng phân tích độ nhạy (`DR, FAR, MTTD, wave_false_alarms`) ở cả 3 mức nhiễu (`low`, `medium`, `high`).
+- **Hỗ trợ TV 2 (Cân bằng tải):** Soi trước 2–3 clip CCTV (`02_CCTV_Clips/`), ghi rõ từng clip có sự cố xảy ra từ giây thứ mấy đến giây thứ mấy để TV 5 đối chiếu trên Tab 4 Sim-to-Real.
 
 ---
 
 ## Phần 4 — Hướng Dẫn Chi Tiết TV 4: Machine Learning & Closed-loop VSL (`feat/tv4-ml-vsl`)
 
 - **Thư mục sở hữu:** `src/tv4_ml_vsl/` và `tests/test_tv4_ml_vsl.py`
-- **Nhiệm vụ cốt lõi:** (A) Huấn luyện **MLP** (và **RF** tham khảo) đối chứng với California bằng **Leave-One-Scenario-Out (LOSO)**, lưu `mlp_model.joblib`; (B) Chạy vòng lặp **Closed-loop TraCI VSL** trên SUMO so sánh `No-VSL` vs `VSL`.
+- **Nhiệm vụ cốt lõi:** (A) Huấn luyện **MLP** (và **RF** tham khảo) đối chứng với California bằng **Leave-One-Scenario-Out (LOSO)**, lưu `mlp_model.joblib` (upload lên Drive `04_Trained_Models/`); (B) Chạy vòng lặp **Closed-loop TraCI VSL** trên SUMO so sánh `No-VSL` vs `VSL`.
+- **Yêu cầu cài đặt:** **TV 4 bắt buộc phải cài Eclipse SUMO** (làm giống Bước 1 của TV 1) để kết nối TraCI chạy Luồng B.
 
 ### Luồng A — Huấn luyện ML (LOSO) & Feature Importance
 ```python

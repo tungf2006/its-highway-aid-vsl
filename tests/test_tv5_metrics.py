@@ -46,10 +46,7 @@ def _build_synthetic_gt(
         for pair_id, up_s, down_s in STATION_PAIRS:
             matched_inc = None
             for inc in incidents:
-                if (
-                    inc["pair_id"] == pair_id
-                    and int(inc["start_t"]) <= ts <= int(inc["end_t"])
-                ):
+                if inc["pair_id"] == pair_id and int(inc["start_t"]) <= ts <= int(inc["end_t"]):
                     matched_inc = inc
                     break
 
@@ -195,9 +192,7 @@ def test_compute_aid_metrics_exact_pair_dr_mttd_far_and_wave_fa() -> None:
 
     expected_far_neighbor = (2 / non_inc_count) * 100.0
     expected_pi_neighbor = (
-        (max((100.0 - 0.0) / 100.0, 0.001) ** n_w)
-        * (max(expected_far_neighbor, 0.01) ** p_w)
-        * (3600.0 ** q_w)
+        (max((100.0 - 0.0) / 100.0, 0.001) ** n_w) * (max(expected_far_neighbor, 0.01) ** p_w) * (3600.0**q_w)
     )
     assert neighbor_metrics["DR_pct"] == pytest.approx(0.0)
     assert neighbor_metrics["MTTD_s"] is None
@@ -229,9 +224,7 @@ def test_compute_aid_metrics_exact_pair_dr_mttd_far_and_wave_fa() -> None:
 
     expected_far_exact = (2 / non_inc_count) * 100.0
     expected_pi_exact = (
-        (max((100.0 - 100.0) / 100.0, 0.001) ** n_w)
-        * (max(expected_far_exact, 0.01) ** p_w)
-        * (60.0 ** q_w)
+        (max((100.0 - 100.0) / 100.0, 0.001) ** n_w) * (max(expected_far_exact, 0.01) ** p_w) * (60.0**q_w)
     )
     assert exact_metrics["model_name"] == "cal_8"
     assert exact_metrics["DR_pct"] == pytest.approx(100.0)
@@ -266,7 +259,7 @@ def test_metrics_zero_detections_single_class_and_vsl_guards() -> None:
     # 1. Zero detections -> DR=0, MTTD=None, finite PI using 3600.0 floor
     zero_pred = _build_predictions_from_gt(gt_with_inc, confirmed_keys=set(), model_name="cal_7")
     zero_metrics = compute_aid_metrics(gt_with_inc, zero_pred)
-    expected_zero_pi = (1.0 ** n_w) * (0.01 ** p_w) * (3600.0 ** q_w)
+    expected_zero_pi = (1.0**n_w) * (0.01**p_w) * (3600.0**q_w)
     assert zero_metrics["DR_pct"] == pytest.approx(0.0)
     assert zero_metrics["MTTD_s"] is None
     assert zero_metrics["FAR_pct"] == pytest.approx(0.0)
@@ -394,11 +387,7 @@ def test_multi_incident_mttd_average_and_zero_delay_detection() -> None:
     n_w = float(pi_weights["n"])
     p_w = float(pi_weights["p"])
     q_w = float(pi_weights["q"])
-    expected_instant_pi = (
-        (max((100.0 - 50.0) / 100.0, 0.001) ** n_w)
-        * (max(0.0, 0.01) ** p_w)
-        * (15.0 ** q_w)
-    )
+    expected_instant_pi = (max((100.0 - 50.0) / 100.0, 0.001) ** n_w) * (max(0.0, 0.01) ** p_w) * (15.0**q_w)
     assert metrics_instant["DR_pct"] == pytest.approx(50.0)
     assert metrics_instant["MTTD_s"] == pytest.approx(0.0)
     assert metrics_instant["PI"] > 0.0
@@ -437,6 +426,7 @@ _EXPECTED_METRIC_KEYS: frozenset[str] = frozenset(
         "MTTD_s",
         "PI",
         "ROC_AUC",
+        "PR_AUC",
         "wave_false_alarms",
     }
 )
@@ -651,10 +641,7 @@ def test_compute_segmented_aid_metrics_all_mock_scenarios_with_real_detectors(
         for seg_key, seg_metrics in breakdown.items():
             assert set(seg_metrics.keys()) == _EXPECTED_METRIC_KEYS
             assert seg_metrics["non_incident_intervals"] > 0
-            assert (
-                seg_metrics["TP"] + seg_metrics["FP"] + seg_metrics["TN"] + seg_metrics["FN"]
-                > 0
-            )
+            assert seg_metrics["TP"] + seg_metrics["FP"] + seg_metrics["TN"] + seg_metrics["FN"] > 0
             _assert_metrics_dict_equal(seg_with_sensor[breakdown_name][seg_key], seg_metrics)
 
         for count_key in _COUNT_METRIC_KEYS:

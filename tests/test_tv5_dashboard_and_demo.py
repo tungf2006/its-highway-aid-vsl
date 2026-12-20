@@ -85,10 +85,12 @@ def test_streamlit_dashboard_renders_3_tabs_without_errors_or_deprecations(
     main(processed_dir=processed_dir, output_dir=output_dir)
 
     assert APP_PATH.is_file(), f"Streamlit app not found at {APP_PATH}"
-    app_source = APP_PATH.read_text(encoding="utf-8")
-    assert "use_container_width" not in app_source
-    assert 'delta_color="off"' in app_source or "delta_color='off'" in app_source
-    assert 'delta_color="inverse"' in app_source or "delta_color='inverse'" in app_source
+    tv5_sources = "\n".join(
+        py_file.read_text(encoding="utf-8") for py_file in sorted(APP_PATH.parent.rglob("*.py"))
+    )
+    assert "use_container_width" not in tv5_sources
+    assert 'delta_color="off"' in tv5_sources or "delta_color='off'" in tv5_sources
+    assert 'delta_color="inverse"' in tv5_sources or "delta_color='inverse'" in tv5_sources
 
     monkeypatch.setenv("ITS_PROCESSED_DIR", str(processed_dir))
     monkeypatch.setenv("ITS_OUTPUT_DIR", str(output_dir))
@@ -103,9 +105,7 @@ def test_streamlit_dashboard_renders_3_tabs_without_errors_or_deprecations(
     tab1_metrics = at.tabs[0].metric
     assert len(tab1_metrics) == 4
     min_speed_metrics = [
-        m
-        for m in tab1_metrics
-        if "thấp nhất" in m.label.lower() or "min speed" in m.label.lower()
+        m for m in tab1_metrics if "thấp nhất" in m.label.lower() or "min speed" in m.label.lower()
     ]
     assert len(min_speed_metrics) == 1
     assert min_speed_metrics[0].proto.color == MetricProto.MetricColor.GRAY
@@ -183,8 +183,9 @@ def test_tv5_package_exports() -> None:
 def test_run_full_evaluation_real_csv_workflow_and_guards(tmp_path: Path) -> None:
     """run_full_evaluation reads existing CSVs, computes segments + VSL KPIs, and guards errors."""
     import json
-    from scripts.run_pipeline_demo import main as run_demo
+
     from scripts.run_full_evaluation import run_full_evaluation
+    from scripts.run_pipeline_demo import main as run_demo
 
     processed_dir = tmp_path / "processed"
     output_dir = tmp_path / "outputs"
@@ -227,7 +228,9 @@ def test_run_full_evaluation_real_csv_workflow_and_guards(tmp_path: Path) -> Non
         run_full_evaluation(processed_dir=processed_dir, output_dir=output_dir, strict_all_models=True)
 
     # Non-strict still works with remaining 4 models
-    res_partial = run_full_evaluation(processed_dir=processed_dir, output_dir=output_dir, strict_all_models=False)
+    res_partial = run_full_evaluation(
+        processed_dir=processed_dir, output_dir=output_dir, strict_all_models=False
+    )
     assert len(res_partial["metrics_summary"]) == 4
 
     # Corrupted prediction schema must raise ValueError

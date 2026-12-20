@@ -1,0 +1,12 @@
+| model_a | model_b | n_samples | n11_both_right | n10_a_only_right | n01_b_only_right | n00_both_wrong | discordant | accuracy_a | accuracy_b | statistic | p_value | method | alpha | significant | better_model |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal_orig | cal_7 | 3,600 | 3,583 | 4 | 6 | 7 | 10 | 0.9964 | 0.9969 | 4 | 0.7539 | exact_binomial | 0.0500 | Không | cal_7 |
+| cal_orig | cal_8 | 3,600 | 3,584 | 3 | 12 | 1 | 15 | 0.9964 | 0.9989 | 3 | 0.0352 | exact_binomial | 0.0500 | Có | cal_8 |
+| cal_orig | rf | 3,600 | 3,583 | 4 | 6 | 7 | 10 | 0.9964 | 0.9969 | 4 | 0.7539 | exact_binomial | 0.0500 | Không | rf |
+| cal_orig | mlp | 3,600 | 3,584 | 3 | 6 | 7 | 9 | 0.9964 | 0.9972 | 3 | 0.5078 | exact_binomial | 0.0500 | Không | mlp |
+| cal_7 | cal_8 | 3,600 | 3,589 | 0 | 7 | 4 | 7 | 0.9969 | 0.9989 | 0 | 0.0156 | exact_binomial | 0.0500 | Có | cal_8 |
+| cal_7 | rf | 3,600 | 3,588 | 1 | 1 | 10 | 2 | 0.9969 | 0.9969 | 1 | 1 | exact_binomial | 0.0500 | Không | tie |
+| cal_7 | mlp | 3,600 | 3,589 | 0 | 1 | 10 | 1 | 0.9969 | 0.9972 | 0 | 1 | exact_binomial | 0.0500 | Không | mlp |
+| cal_8 | rf | 3,600 | 3,589 | 7 | 0 | 4 | 7 | 0.9989 | 0.9969 | 0 | 0.0156 | exact_binomial | 0.0500 | Có | cal_8 |
+| cal_8 | mlp | 3,600 | 3,590 | 6 | 0 | 4 | 6 | 0.9989 | 0.9972 | 0 | 0.0312 | exact_binomial | 0.0500 | Có | cal_8 |
+| rf | mlp | 3,600 | 3,589 | 0 | 1 | 10 | 1 | 0.9969 | 0.9972 | 0 | 1 | exact_binomial | 0.0500 | Không | mlp |

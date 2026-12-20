@@ -30,7 +30,7 @@ def _load_traci(traci_module: Any | None) -> Any:
     if traci_module is not None:
         return traci_module
     try:
-        import traci  # type: ignore[import-not-found]
+        import traci
     except ImportError as exc:
         raise RuntimeError(
             "SUMO/TraCI is unavailable. Install Eclipse SUMO and the 'traci' Python package "
@@ -106,11 +106,7 @@ def _sample_step_station_metrics(
         est_flow_vph = max(0.0, (veh_count / 0.5) * speed_kmh)
 
         emg_flow_vph = 0.0
-        if (
-            has_emergency_lane
-            and hasattr(traci, "lane")
-            and hasattr(traci.lane, "getLastStepVehicleNumber")
-        ):
+        if has_emergency_lane and hasattr(traci, "lane") and hasattr(traci.lane, "getLastStepVehicleNumber"):
             emg_lane = f"{det_edge}_0"
             emg_count = float(max(0, int(traci.lane.getLastStepVehicleNumber(emg_lane))))
             emg_speed_ms = float(traci.lane.getLastStepMeanSpeed(emg_lane))
@@ -145,10 +141,7 @@ def _average_window_snapshots(
             "flow_vph": sum(s[sid]["flow_vph"] for s in step_snapshots) / n,
             "speed_kmh": sum(s[sid]["speed_kmh"] for s in step_snapshots) / n,
             "occupancy_pct": sum(s[sid]["occupancy_pct"] for s in step_snapshots) / n,
-            "emergency_lane_flow_vph": sum(
-                s[sid]["emergency_lane_flow_vph"] for s in step_snapshots
-            )
-            / n,
+            "emergency_lane_flow_vph": sum(s[sid]["emergency_lane_flow_vph"] for s in step_snapshots) / n,
             "is_noisy": 0.0,
         }
         avg_queues[sid] = sum(q[sid] for q in step_queues) / n
@@ -187,13 +180,9 @@ def run_closed_loop_vsl_scenario(
     normal_speed_kmh = float(vsl_cfg["normal_speed_kmh"])
     has_emergency = bool(highway_cfg["has_emergency_lane"])
     num_main_lanes = int(highway_cfg["num_main_lanes"])
-    main_lane_indices = tuple(
-        range(1 if has_emergency else 0, (1 if has_emergency else 0) + num_main_lanes)
-    )
+    main_lane_indices = tuple(range(1 if has_emergency else 0, (1 if has_emergency else 0) + num_main_lanes))
 
-    controller: BaseVSLController = (
-        vsl_controller if vsl_controller is not None else RuleBasedVSLController()
-    )
+    controller: BaseVSLController = vsl_controller if vsl_controller is not None else RuleBasedVSLController()
     detector.reset()
     controller.reset()
 
@@ -266,9 +255,7 @@ def run_closed_loop_vsl_scenario(
             window_queues.append(step_q)
 
             # Per-step safety & delay accumulation across active non-obstacle vehicles
-            active_vehs = [
-                vid for vid in traci.vehicle.getIDList() if not str(vid).startswith("obstacle_")
-            ]
+            active_vehs = [vid for vid in traci.vehicle.getIDList() if not str(vid).startswith("obstacle_")]
             free_flow_ms = SPEED_LIMIT_KMH / 3.6
             has_road_id = hasattr(traci.vehicle, "getRoadID")
             for vid in active_vehs:
@@ -294,9 +281,7 @@ def run_closed_loop_vsl_scenario(
                 pair_alarms = detector.detect_step(sim_t, snapshot)
 
                 if vsl_enabled:
-                    current_posted_speeds = controller.compute_speed_limits(
-                        sim_t, pair_alarms, snapshot
-                    )
+                    current_posted_speeds = controller.compute_speed_limits(sim_t, pair_alarms, snapshot)
                     for sid, target_kmh in current_posted_speeds.items():
                         traci.edge.setMaxSpeed(station_to_vsl_edge(sid), float(target_kmh) / 3.6)
 

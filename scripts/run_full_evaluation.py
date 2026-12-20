@@ -21,9 +21,16 @@ from src.common.schemas import (  # noqa: E402
     validate_sensor_data,
     validate_vsl_comparison,
 )
+from src.tv5_eval_dashboard.manifest import (  # noqa: E402
+    build_experiment_manifest,
+    write_experiment_manifest,
+)
 from src.tv5_eval_dashboard.metrics import (  # noqa: E402
+    compute_aid_bootstrap_ci,
+    compute_pairwise_mcnemar_matrix,
     compute_segmented_aid_metrics,
     compute_vsl_kpi_summary,
+    compute_vsl_safety_metrics,
 )
 
 CANONICAL_MODELS: tuple[str, ...] = ("cal_orig", "cal_7", "cal_8", "rf", "mlp")
@@ -42,6 +49,7 @@ SEGMENTED_COLUMNS: list[str] = [
     "MTTD_s",
     "PI",
     "ROC_AUC",
+    "PR_AUC",
     "wave_false_alarms",
 ]
 
@@ -81,9 +89,7 @@ def _discover_prediction_files(
         seen_paths.add(resolved)
 
     if not discovered:
-        raise FileNotFoundError(
-            f"No prediction CSV files (predictions_*.csv) found in {output_dir}"
-        )
+        raise FileNotFoundError(f"No prediction CSV files (predictions_*.csv) found in {output_dir}")
 
     return discovered
 
@@ -115,10 +121,13 @@ def run_full_evaluation(
 
     overall_rows: list[dict[str, Any]] = []
     segmented_rows: list[dict[str, Any]] = []
+    predictions_map: dict[str, pd.DataFrame] = {}
 
     for _slug, pred_path in pred_files:
         pred_df = pd.read_csv(pred_path)
         validate_predictions(pred_df)
+        model_key = str(pred_df["model_name"].iloc[0])
+        predictions_map[model_key] = pred_df
 
         seg_result = compute_segmented_aid_metrics(gt_df, pred_df, sensor_df=sensor_df)
         overall_rows.append(seg_result["overall"])
@@ -142,6 +151,7 @@ def run_full_evaluation(
                         "MTTD_s": seg_metrics["MTTD_s"],
                         "PI": seg_metrics["PI"],
                         "ROC_AUC": seg_metrics["ROC_AUC"],
+                        "PR_AUC": seg_metrics["PR_AUC"],
                         "wave_false_alarms": seg_metrics["wave_false_alarms"],
                     }
                 )
@@ -176,30 +186,65 @@ def run_full_evaluation(
     segmented_path = out_path / "metrics_segmented.csv"
     segmented_df.to_csv(segmented_path, index=False)
 
+    # Statistical tests (2A): Bootstrap 95% CI & Pairwise McNemar
+    bootstrap_results = {
+        m_name: compute_aid_bootstrap_ci(gt_df, p_df, n_bootstrap=500, random_state=42)
+        for m_name, p_df in predictions_map.items()
+    }
+    mcnemar_df = compute_pairwise_mcnemar_matrix(gt_df, predictions_map, model_order=CANONICAL_MODELS)
+    stats_payload = {
+        "bootstrap_ci": bootstrap_results,
+        "mcnemar_pairwise": mcnemar_df.to_dict(orient="records"),
+    }
+    stats_path = out_path / "statistical_tests.json"
+    stats_path.write_text(json.dumps(stats_payload, indent=2), encoding="utf-8")
+
     vsl_path = out_path / "vsl_comparison.csv"
+    vsl_df: pd.DataFrame | None = None
     vsl_kpi: dict[str, Any] | None = None
     vsl_kpi_path: Path | None = None
+    vsl_safety: dict[str, Any] | None = None
+    vsl_safety_path: Path | None = None
     if vsl_path.is_file() and vsl_path.stat().st_size > 0:
         vsl_df = pd.read_csv(vsl_path)
         validate_vsl_comparison(vsl_df)
         vsl_kpi = compute_vsl_kpi_summary(vsl_df)
         vsl_kpi_path = out_path / "vsl_kpi_summary.json"
         vsl_kpi_path.write_text(json.dumps(vsl_kpi, indent=2), encoding="utf-8")
+        vsl_safety = compute_vsl_safety_metrics(vsl_df)
+        vsl_safety_path = out_path / "vsl_safety_summary.json"
+        vsl_safety_path.write_text(json.dumps(vsl_safety, indent=2), encoding="utf-8")
+
+    manifest_payload = build_experiment_manifest(
+        processed_dir=proc_path,
+        output_dir=out_path,
+        sensor_df=sensor_df,
+        gt_df=gt_df,
+        predictions_map=predictions_map,
+        summary_df=summary_df,
+        vsl_df=vsl_df,
+        vsl_kpi=vsl_kpi,
+    )
+    manifest_path = write_experiment_manifest(manifest_payload, out_path)
 
     return {
         "summary_path": summary_path,
         "segmented_path": segmented_path,
+        "statistical_tests_path": stats_path,
         "vsl_kpi_path": vsl_kpi_path,
+        "vsl_safety_path": vsl_safety_path,
+        "manifest_path": manifest_path,
         "metrics_summary": summary_df,
         "metrics_segmented": segmented_df,
+        "statistical_tests": stats_payload,
         "vsl_kpi": vsl_kpi,
+        "vsl_safety": vsl_safety,
+        "manifest": manifest_payload,
     }
 
 
 def _build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Run full TV 5 AID & VSL evaluation on real CSV artifacts."
-    )
+    parser = argparse.ArgumentParser(description="Run full TV 5 AID & VSL evaluation on real CSV artifacts.")
     parser.add_argument(
         "--processed-dir",
         type=Path,
@@ -246,6 +291,7 @@ def main() -> None:
             "MTTD_s",
             "PI",
             "ROC_AUC",
+            "PR_AUC",
             "wave_false_alarms",
         ]
         if c in summary_df.columns
@@ -276,6 +322,13 @@ def main() -> None:
         )
     else:
         print("\n[Info] vsl_comparison.csv not found; skipped vsl_kpi_summary.json.")
+
+    manifest = result["manifest"]
+    print(
+        f"\nManifest: {result['manifest_path']} "
+        f"| source={manifest['data_source']['label']} "
+        f"| git={manifest['git']['short_sha']}"
+    )
 
 
 if __name__ == "__main__":

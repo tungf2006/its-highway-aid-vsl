@@ -1,0 +1,12 @@
+| segment | model_name | DR_pct | FAR_pct | MTTD_s | PI | wave_false_alarms |
+| --- | --- | --- | --- | --- | --- | --- |
+| vn_standard | cal_orig | 100 | 0 | 0 | 0.0002 | 0 |
+| vn_bad | cal_orig | 100 | 0.5560 | 0 | 0.0083 | 12 |
+| vn_standard | cal_7 | 100 | 0 | 30.00 | 0.0003 | 0 |
+| vn_bad | cal_7 | 100 | 0.3422 | 30.00 | 0.0103 | 6 |
+| vn_standard | cal_8 | 100 | 0 | 30.00 | 0.0003 | 0 |
+| vn_bad | cal_8 | 100 | 0.0428 | 30.00 | 0.0013 | 0 |
+| vn_standard | rf | 100 | 0 | 30.00 | 0.0003 | 0 |
+| vn_bad | rf | 100 | 0.2994 | 45.00 | 0.0135 | 6 |
+| vn_standard | mlp | 100 | 0 | 30.00 | 0.0003 | 0 |
+| vn_bad | mlp | 100 | 0.2994 | 30.00 | 0.0090 | 6 |

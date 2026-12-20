@@ -1,0 +1,106 @@
+name: Nightly E2E, Kaleido Assets & Docker Health
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  kaleido-assets-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install runtime & Kaleido dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt kaleido
+
+      - name: Generate demo data & evaluate strictly
+        run: |
+          python scripts/run_pipeline_demo.py
+          python scripts/tv5_cli.py evaluate --strict-all-models
+          python scripts/tv5_cli.py health
+
+      - name: Export 300 DPI Light-Theme report assets
+        run: |
+          python scripts/tv5_cli.py export-assets --formats png,svg
+          python -c "import json, pathlib; m = json.loads(pathlib.Path('docs/report_assets/asset_manifest.json').read_text(encoding='utf-8')); assert len(m['figures']) >= 10; assert len(m['tables']) >= 6; print('Assets OK:', len(m['figures']), 'figures,', len(m['tables']), 'tables')"
+
+  docker-health-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build multi-stage Docker image
+        run: docker build -t its-highway-aid-vsl:nightly .
+
+      - name: Verify container healthcheck endpoint
+        run: |
+          docker run -d --name its-tmc-smoke -p 8501:8501 its-highway-aid-vsl:nightly
+          trap 'docker rm -f its-tmc-smoke || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8501/_stcore/health | grep -q ok; then
+              echo "Container healthcheck PASSED"
+              exit 0
+            fi
+            sleep 3
+          done
+          docker logs its-tmc-smoke
+          exit 1
+
+  playwright-responsive-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install runtime & Playwright Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt playwright
+          playwright install --with-deps chromium
+
+      - name: Generate demo data & run responsive E2E smoke test
+        run: |
+          python scripts/run_pipeline_demo.py
+          python scripts/tv5_cli.py evaluate --strict-all-models
+          streamlit run src/tv5_eval_dashboard/app.py --server.port 8501 --server.headless true &
+          ST_PID=$!
+          trap 'kill $ST_PID || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8501/_stcore/health | grep -q ok; then
+              break
+            fi
+            sleep 2
+          done
+          python -c "
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              for w, h in ((1440, 900), (390, 844)):
+                  page = browser.new_page(viewport={'width': w, 'height': h})
+                  errors = []
+                  page.on('pageerror', lambda e: errors.append(str(e)))
+                  page.goto('http://127.0.0.1:8501', wait_until='networkidle', timeout=60000)
+                  page.wait_for_selector('[data-testid=\"stMetric\"]', timeout=30000)
+                  tabs = page.locator('button[data-baseweb=\"tab\"]')
+                  assert tabs.count() == 4, f'Expected 4 tabs at {w}x{h}, got {tabs.count()}'
+                  overflow = page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')
+                  assert overflow <= 1, f'Horizontal overflow {overflow}px at {w}x{h}'
+                  assert not errors, f'Page errors at {w}x{h}: {errors}'
+                  print(f'Viewport {w}x{h}: OK (overflow={overflow}px, tabs=4)')
+              browser.close()
+          "
