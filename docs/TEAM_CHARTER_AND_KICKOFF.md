@@ -2,7 +2,7 @@
 
 > **Nhóm trưởng / Tech Lead:** Phan Thanh Tùng — **MSSV:** `066206004656` (Phụ trách **TV 5**)  
 > **Quy mô:** 5 thành viên (Leader + 4 thành viên)  
-> **Ngày bắt đầu triển khai:** Ngày mai (Sprint 1 — Day 1)
+> **Ngày bắt đầu triển khai:** 21/12/2026 (**Hạn nộp dự kiến:** 28/02/2027 — ~10 tuần, đã tính đệm nghỉ Tết Đinh Mùi 06/02/2027)
 
 ---
 
@@ -54,34 +54,54 @@
 
 ---
 
-## 4. Lộ Trình 10 Tuần (5 Sprints × 2 Tuần)
+## 4. Lộ Trình 10 Tuần & Bảng Deadline Cụ Thể (21/12/2026 → 28/02/2027)
 
-- **Sprint 1 — Tuần 1–2 (Khởi động, Setup & Chạy thông mạch Mock):**
-  - Cả 5 người setup `.venv`, chạy `pytest -v` (đảm bảo **71+ passing tests**, 100% pass), mở PR đầu tiên vào `dev` làm quen quy trình Git + CI.
-  - TV 1 & TV 4 cài Eclipse SUMO; TV 1 biên dịch mạng 12 đoạn 500 m (`seg_00..seg_11`) chạy xe cơ bản trên `sumo-gui`.
-  - TV 2–TV 5 mở rộng tính năng và unit test TDD trên Mock Data.
-  - **Gate 1 (Cuối Tuần 2):** Merge vòng 1 vào `dev`, CI xanh 100%, TV 1 xác nhận mạng SUMO chạy ổn định.
+> **Lưu ý lịch thực tế:** Mùng 1 Tết Nguyên Đán 2027 (Đinh Mùi) rơi vào **Thứ Bảy, 06/02/2027** (Giao thừa 05/02, Mùng 3 là 08/02 — trúng Tuần 7–8). Vì khung code, unit test và Dashboard khung đã sẵn sàng, toàn bộ luồng **Core MVP** được ép chốt trước Tết (**28/01/2027**) để dành thời gian sau Tết cho mở rộng tính năng, báo cáo và diễn tập.
 
-- **Sprint 2 — Tuần 3–4 (Dữ liệu SUMO thật & 3 Mức Nhiễu Cảm Biến):**
-  - TV 1 hiệu chỉnh hành vi VN (`vn_standard` vs `vn_bad`), chạy đủ 12 kịch bản thật bàn giao XML + JSON metadata cho TV 2.
-  - TV 2 xuất bộ dữ liệu thật `sensor_data.csv` & `ground_truth.csv` (v1.0) kèm thử nghiệm 3 mức nhiễu và bộ lọc trung vị/bù mất gói.
-  - **Gate 2 (Cuối Tuần 4):** Bộ dữ liệu SUMO thật đạt 100% kiểm định Schema Data Contract.
+### Bảng Deadline Cứng Theo Phụ Thuộc Dây Chuyền
 
-- **Sprint 3 — Tuần 5–6 (Tối Ưu California & Học Máy Trên Dữ Liệu Thật):**
-  - TV 3 chạy Grid Search tối ưu `(T1..T5)` theo từng mức lưu lượng/nhiễu và phân tích độ bền chống sóng nén của California #8.
-  - TV 4 huấn luyện RF & MLP (tách theo `scenario_id`, chống data leakage) + phân tích **Feature Importance** chứng minh giá trị đặc trưng `emergency_lane_flow_vph` VN.
-  - **Gate 3 (Cuối Tuần 6):** Chốt bảng đối chứng thật (`DR, FAR, MTTD, PI, ROC`, Confusion Matrix) giữa 5 mô hình AID.
+| Mốc | Phụ trách | Đầu ra bắt buộc (Deliverables) | Deadline |
+| :--- | :--- | :--- | :--- |
+| **Checkpoint 0** | TV 1 – TV 4 | Cài `.venv`, chạy `pytest -v` xanh; TV 1 & TV 4 cài xong **Eclipse SUMO**; TV 2 cài `requirements-video.txt` | **24/12/2026** *(T5)* |
+| **Mốc 1A** | **TV 1** | 12 kịch bản sự cố + 2 baseline sóng nén → upload `*_e1_output.xml` & JSON metadata lên Drive `01_SUMO_Raw_XML/` *(khuyến nghị xong sớm 31/12 trước Tết Dương lịch)* | **03/01/2027** *(CN)* |
+| **Mốc 1B** | **TV 3** *(song song)* | Tìm 2–3 clip CCTV cố định + bảng mốc giây sự cố thật lên Drive `02_CCTV_Clips/` | **03/01/2027** *(CN)* |
+| **Mốc 2A** | **TV 2** | `sensor_data.csv` & `ground_truth.csv` v1.0 đạt chuẩn Data Contract + bộ lọc làm mượt 3 mức nhiễu | **10/01/2027** *(CN)* |
+| **Mốc 2B** | **TV 2** | `video_sensor_data.csv` từ Virtual Loop 3 vùng ROI trên 2–3 clip CCTV | **15/01/2027** *(T6)* |
+| **Mốc 3A** | **TV 3** | California Gốc/#7/#8 + Grid Search (tách Train/Test chống leakage) + phân tích sóng nén/nhiễu + `cal8_params.json` | **17/01/2027** *(CN)* |
+| **Mốc 3B** | **TV 4** | MLP (+ RF tham khảo) LOSO + Feature Importance (`emg_flow_up`) + `mlp_model.joblib` | **17/01/2027** *(CN)* |
+| **Mốc 4** | **TV 4 + TV 1** | Closed-loop TraCI VSL (`No-VSL` vs `VSL`, cùng seed) → `vsl_comparison.csv` | **24/01/2027** *(CN)* |
+| **Mốc 5 (Core MVP)** | **TV 5** *(Leader)* | Nạp toàn bộ dữ liệu thật + chạy `run_sim_to_real_eval.py` + chốt số liệu 4 tab Dashboard TMC | **28/01/2027** *(T5)* |
+| **Hard Freeze** | **Cả nhóm** | Đóng băng toàn bộ tính năng (kể cả phần mở rộng sau Tết), merge hoàn tất vào `main` | **21/02/2027** *(CN)* |
+| **Nộp & Bảo vệ** | **Cả nhóm** | Hoàn tất báo cáo Word (`tieu-luan-vn`), slide và diễn tập phản biện 15 phút | **28/02/2027** *(CN)* |
 
-- **Sprint 4 — Tuần 7–8 (Closed-loop TraCI VSL, Kiểm Chứng Video Sim-to-Real & TMC Dashboard):**
-  - TV 4 + TV 1 ghép `California #8` & `MLP` vào vòng lặp TraCI kích hoạt VSL (`100 → 80 → 60 km/h`), chạy cặp `No-VSL` vs `VSL` cùng seed → xuất `vsl_comparison.csv` thật.
-  - TV 2 chạy `video_virtual_loop.py` trên 2–3 clip CCTV cao tốc cố định → xuất `video_sensor_data.csv`; TV 3 & TV 4 nạp bộ ngưỡng `Cal #8` & model `MLP` đã tối ưu từ SUMO chạy đối chứng Sim-to-Real.
-  - TV 5 (**Phan Thanh Tùng**) nạp toàn bộ dữ liệu thật vào Streamlit Dashboard TMC, hoàn thiện **Auto-Play Replay**, so sánh `vn_standard` vs `vn_bad`, **Tab Sim-to-Real Video Verification** (kèm Khuyến nghị VSL) và xuất hình chất lượng cao.
-  - **Gate 4 — Code Freeze (Cuối Tuần 8):** Đóng băng tính năng, merge vào `main`.
+### Diễn Giải Theo Giai Đoạn
 
-- **Sprint 5 — Tuần 9–10 (Báo Cáo, Slide, Tuần Buffer & Diễn Tập Bảo Vệ):**
-  - **Tuần 9:** Mỗi thành viên viết phần báo cáo Word (`tieu-luan-vn`) & 3–4 slide đúng module mình code; Leader tổng hợp bản hoàn chỉnh.
-  - **Tuần 10 (Buffer):** Xử lý lỗi phát sinh, diễn tập demo 15 phút & luyện hỏi đáp phản biện (sóng nén, data leakage, làn khẩn cấp VN).
-  - **Gate 5 (Cuối Tuần 10):** Hoàn thiện toàn bộ hồ sơ nộp & bảo vệ.
+- **Tuần 1–2 (21/12/2026 – 03/01/2027 | Setup, SUMO thật & Clip CCTV):**
+  - Chốt Checkpoint 0 ngày **24/12**; TV 1 hoàn tất mạng 6 km (12 đoạn `seg_00..seg_11`), tinh chỉnh hành vi VN (`vn_standard` vs `vn_bad`) và xuất đủ 14 kịch bản E1 XML + JSON metadata.
+  - TV 3 chạy song song thu thập 2–3 clip CCTV & gán mốc giây sự cố thật cho TV 2.
+  - **Gate 1 (03/01/2027):** Đủ XML SUMO thật & clip CCTV trên Drive, CI xanh 100%.
+
+- **Tuần 3–4 (04/01 – 17/01/2027 | Dữ liệu sạch, Virtual Loop & Đối chứng AID):**
+  - TV 2 bàn giao `sensor_data.csv` & `ground_truth.csv` v1.0 (**10/01**) và `video_sensor_data.csv` (**15/01**).
+  - TV 3 tối ưu California `(T1..T5)` + chống sóng nén, xuất `cal8_params.json`; TV 4 huấn luyện MLP/RF theo LOSO + Feature Importance, xuất `mlp_model.joblib` (**17/01**).
+  - **Gate 2 (17/01/2027):** Chốt bảng đối chứng thật (`DR, FAR, MTTD, PI, ROC`, Confusion Matrix) và đủ đầu vào Sim-to-Real.
+
+- **Tuần 5–6 (18/01 – 31/01/2027 | Closed-loop VSL, Tích hợp Core & Đệm trước Tết):**
+  - TV 4 + TV 1 ghép `California #8` & `MLP` vào TraCI Closed-loop VSL (`100 → 80 → 60 km/h`) → `vsl_comparison.csv` (**24/01**).
+  - TV 5 (**Phan Thanh Tùng**) tích hợp toàn bộ dữ liệu thật + Tab 4 Sim-to-Real lên Dashboard TMC (**28/01**).
+  - **25/01 – 31/01/2027** đóng vai trò đệm xử lý trễ nhẹ & vá lỗi ghép nối trước Tết.
+  - **Gate 3 (31/01/2027):** Khóa xong Core MVP trước kỳ nghỉ Tết.
+
+- **Tuần 7–8 (01/02 – 14/02/2027 | Nghỉ Tết Đinh Mùi — Làm nhẹ):**
+  - Không ép deadline cứng; thành viên tranh thủ viết nháp chương báo cáo Word đúng module mình phụ trách.
+
+- **Tuần 9 (15/02 – 21/02/2027 | Mở rộng tính năng ăn điểm & Hard Freeze):**
+  - Phát triển phần nâng cao (vd: đối chứng thêm McMaster/XGBoost/LSTM, VSL đa bậc/kịch bản thời tiết, deploy Streamlit Cloud public link, quay video demo).
+  - **Gate 4 — Hard Freeze (21/02/2027):** Đóng băng code, merge vào `main`.
+
+- **Tuần 10 (22/02 – 28/02/2027 | Báo Cáo, Slide & Diễn Tập Bảo Vệ):**
+  - Tổng hợp báo cáo Word hoàn chỉnh, slide thuyết trình, diễn tập demo 15 phút & luyện hỏi đáp phản biện (sóng nén, data leakage, làn khẩn cấp VN).
+  - **Gate 5 (28/02/2027):** Hoàn thiện toàn bộ hồ sơ nộp & bảo vệ.
 
 ---
 

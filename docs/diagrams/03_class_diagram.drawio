@@ -103,7 +103,7 @@
         <mxCell id="28" value="+ pi_weights: (n, p, q)" style="text;strokeColor=#cbd5e1;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fontColor=#1e293b;fontSize=11;fontFamily=Inter;html=1;convertToSvg=1;" vertex="1" parent="27">
           <mxGeometry x="0" y="44" width="400" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="29" value="+ compute_aid_metrics(gt_df, pred_df) : dict&#xa;+ compute_roc_data(gt_df, pred_df) : tuple&#xa;+ compute_vsl_kpi_summary(vsl_df) : dict" style="text;strokeColor=#cbd5e1;fillColor=#f8fafc;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fontColor=#0f172a;fontSize=11;fontFamily=Inter;html=1;convertToSvg=1;" vertex="1" parent="27">
+        <mxCell id="29" value="+ compute_aid_metrics / compute_roc_data / compute_pr_data&#xa;+ compute_aid_bootstrap_ci / compute_mcnemar_test&#xa;+ compute_vsl_kpi_summary / compute_vsl_safety_metrics&#xa;+ compute_fundamental_diagram_stats&#xa;+ calibration.py / drift.py / error_analysis.py / run_history.py" style="text;strokeColor=#cbd5e1;fillColor=#f8fafc;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fontColor=#0f172a;fontSize=10;fontFamily=Inter;html=1;convertToSvg=1;" vertex="1" parent="27">
           <mxGeometry x="0" y="78" width="400" height="84" as="geometry" />
         </mxCell>
 
