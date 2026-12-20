@@ -1,0 +1,21 @@
+\begin{table}[htbp]
+\centering
+\caption{Kết quả kiểm định cặp McNemar giữa các mô hình AID}
+\label{tab:mcnemar_pairwise}
+\begin{tabular}{lrrrrrrrrrrrrrrr}
+\toprule
+model\_a & model\_b & n\_samples & n11\_both\_right & n10\_a\_only\_right & n01\_b\_only\_right & n00\_both\_wrong & discordant & accuracy\_a & accuracy\_b & statistic & p\_value & method & alpha & significant & better\_model \\
+\midrule
+cal\_orig & cal\_7 & 3,600 & 3,583 & 4 & 6 & 7 & 10 & 0.9964 & 0.9969 & 4 & 0.7539 & exact\_binomial & 0.0500 & Không & cal\_7 \\
+cal\_orig & cal\_8 & 3,600 & 3,584 & 3 & 12 & 1 & 15 & 0.9964 & 0.9989 & 3 & 0.0352 & exact\_binomial & 0.0500 & Có & cal\_8 \\
+cal\_orig & rf & 3,600 & 3,583 & 4 & 6 & 7 & 10 & 0.9964 & 0.9969 & 4 & 0.7539 & exact\_binomial & 0.0500 & Không & rf \\
+cal\_orig & mlp & 3,600 & 3,584 & 3 & 6 & 7 & 9 & 0.9964 & 0.9972 & 3 & 0.5078 & exact\_binomial & 0.0500 & Không & mlp \\
+cal\_7 & cal\_8 & 3,600 & 3,589 & 0 & 7 & 4 & 7 & 0.9969 & 0.9989 & 0 & 0.0156 & exact\_binomial & 0.0500 & Có & cal\_8 \\
+cal\_7 & rf & 3,600 & 3,588 & 1 & 1 & 10 & 2 & 0.9969 & 0.9969 & 1 & 1 & exact\_binomial & 0.0500 & Không & tie \\
+cal\_7 & mlp & 3,600 & 3,589 & 0 & 1 & 10 & 1 & 0.9969 & 0.9972 & 0 & 1 & exact\_binomial & 0.0500 & Không & mlp \\
+cal\_8 & rf & 3,600 & 3,589 & 7 & 0 & 4 & 7 & 0.9989 & 0.9969 & 0 & 0.0156 & exact\_binomial & 0.0500 & Có & cal\_8 \\
+cal\_8 & mlp & 3,600 & 3,590 & 6 & 0 & 4 & 6 & 0.9989 & 0.9972 & 0 & 0.0312 & exact\_binomial & 0.0500 & Có & cal\_8 \\
+rf & mlp & 3,600 & 3,589 & 0 & 1 & 10 & 1 & 0.9969 & 0.9972 & 0 & 1 & exact\_binomial & 0.0500 & Không & mlp \\
+\bottomrule
+\end{tabular}
+\end{table}

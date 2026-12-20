@@ -1,5 +1,8 @@
 # ITS Highway AID & VSL Simulation (Nhóm Thanh Tùng)
 
+[![CI — Verify Contracts](https://github.com/tungf2006/its-highway-aid-vsl/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/tungf2006/its-highway-aid-vsl/actions/workflows/ci.yml)
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://share.streamlit.io/deploy?repository=tungf2006/its-highway-aid-vsl&branch=dev&mainModule=streamlit_app.py)
+
 > **Đề tài:** Phát hiện sự cố (so sánh California cải tiến và MLP) và điều tiết tốc độ VSL trên cao tốc: Từ mô phỏng SUMO đến kiểm chứng video thực tế.
 >
 > **Học phần:** Chuyên đề Hệ thống Giao thông Thông minh (ITS — `124007`, UTH)  
@@ -77,6 +80,27 @@ pytest -v
 ```powershell
 streamlit run src/tv5_eval_dashboard/app.py
 ```
+
+### Deploy Live Web Demo (Streamlit Community Cloud & Docker)
+- **Streamlit Community Cloud:** Chọn entrypoint `streamlit_app.py` (tự bật `ITS_AUTO_BOOTSTRAP_DEMO=1` để sinh dữ liệu demo + manifest ngay lần khởi động đầu tiên, không cần cài Python trên máy người xem).
+- **Docker / Docker Compose:**
+  ```powershell
+  docker compose up --build
+  ```
+  Sau khi build xong, mở `http://localhost:8501`. Image đã dựng sẵn dữ liệu mẫu, chạy đánh giá nghiêm ngặt 5 mô hình và kèm `HEALTHCHECK` tự động tại `/_stcore/health`.
+
+### Quality Gates & Reproducibility (CI/CD)
+Mỗi Pull Request vào `dev`/`main` tự động kiểm tra qua job `verify-contracts`:
+```powershell
+pip install -r requirements-dev.txt
+ruff check src scripts tests streamlit_app.py
+ruff format --check src scripts tests streamlit_app.py
+mypy src scripts streamlit_app.py
+pytest -v --cov=src --cov-report=term-missing
+python scripts/run_pipeline_demo.py
+python scripts/run_full_evaluation.py --strict-all-models
+```
+Lệnh `run_full_evaluation.py` luôn xuất kèm **`data/outputs/experiment_manifest.json`** (schema `1.0`: git commit SHA, hash SHA-256 của config + toàn bộ CSV đầu vào/đầu ra, kết quả kiểm định Data Contract) và hiển thị trực tiếp qua **Data Health Badge** trên thanh sidebar Dashboard.
 
 ---
 

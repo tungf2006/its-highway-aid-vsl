@@ -18,8 +18,8 @@
 2. **Bật Branch Protection trên GitHub** (`Settings → Branches → Add branch protection rule`):
    - Khóa nhánh `main`: bật *Require a pull request before merging* + *Require status checks to pass (`verify-contracts`)*.
    - Khóa nhánh `dev`: bật *Require a pull request before merging* (Leader review mới được merge).
-3. **Mời 4 thành viên vào Repo** với quyền `Write` và chốt tên từng người vào 5 vai trò TV 1 → TV 5 (Leader Phan Thanh Tùng nên giữ vai **TV 4 — ML + VSL** hoặc **TV 3 / TV 5** để kiểm soát điểm tích hợp Closed-loop TraCI & báo cáo cuối kỳ dễ nhất).
-4. **Tạo 5 GitHub Issues cho Tuần 1** (dùng mẫu `.github/ISSUE_TEMPLATE/task.md` đã dựng sẵn) để gán rõ deadline.
+3. **Mời 4 thành viên vào Repo** với quyền `Write` và gửi file [`docs/ITS_Team_Task_Assignment_and_Conventions.xlsx`](ITS_Team_Task_Assignment_and_Conventions.xlsx) (sheet `01_Chon_Vai_Tro`) để 4 bạn tự đăng ký vào 4 vai **TV 1 → TV 4** (Leader **Phan Thanh Tùng** — `066206004656` giữ cố định vai **TV 5** để kiểm soát Data Contract, bộ chỉ số đánh giá và Dashboard TMC).
+4. **Tạo 5 GitHub Issues cho Tuần 1** (dùng mẫu `.github/ISSUE_TEMPLATE/task.md` đã dựng sẵn) & tạo sẵn 5 thư mục trên Google Drive chung (`01_SUMO_Raw_XML/`, `02_CCTV_Clips/`, `03_Processed_CSV/`, `04_Trained_Models/`, `05_Report_and_Slides/`) để trao đổi file nặng ngoài Git.
 
 ---
 
@@ -38,10 +38,10 @@
 
 | Module | Phụ trách (Điền tên) | Đầu vào | Đầu ra bắt buộc (Deliverables) | Mục báo cáo / Slide đảm nhận |
 | :--- | :--- | :--- | :--- | :--- |
-| **TV 1** | *(Điền tên)* | `highway_config.yaml` | Mạng SUMO 6 km (5 km chính, 3+1 làn), 2 profile hành vi VN, 12 kịch bản chạy ổn định + metadata sự cố | Chương Cơ sở mô phỏng SUMO & đặc trưng cao tốc VN |
-| **TV 2** | *(Điền tên)* | E1 XML từ TV 1 + 2–3 clip CCTV thật | `parser.py`, `noise_injector.py` (3 mức nhiễu), `ground_truth.py` → `sensor_data.csv` & `ground_truth.csv`; **thêm `video_virtual_loop.py`** (YOLOv8n + ByteTrack + 2 vùng dò ảo) xuất `video_sensor_data.csv` chuẩn Schema | Chương Thu thập dữ liệu cảm biến vòng từ, xử lý nhiễu & Vòng dò ảo CCTV |
-| **TV 3** | *(Điền tên)* | `sensor_data.csv` | California Gốc, #7, #8 kế thừa `BaseIncidentDetector` + Grid Search tối ưu `(T1..T5)` + lưu bộ ngưỡng tối ưu (JSON) để kiểm chứng Sim-to-Real → `predictions_cal_*.csv` | Chương Thuật toán AID họ California & chống sóng nén |
-| **TV 4** | *(Điền tên & MSSV)* | `sensor_data.csv` + SUMO TraCI | Đối chứng chính **MLP** (kèm RF tham khảo) + cơ chế `save/load` model (`joblib`) cho Sim-to-Real → `predictions_mlp.csv`; VSL Controller (`100→80→60 km/h`) → `vsl_comparison.csv` | Chương Mô hình MLP đối chứng & Điều khiển tốc độ biến thiên VSL |
+| **TV 1** | *(Điền tên)* | `highway_config.yaml` | Mạng SUMO 6 km (5 km chính, 3+1 làn), 2 profile hành vi VN, 12–14 kịch bản chạy ổn định + metadata sự cố; phối hợp TV 4 chuẩn hóa tên edge/lane cho TraCI VSL *(yêu cầu cài Eclipse SUMO)* | Chương Cơ sở mô phỏng SUMO & đặc trưng cao tốc VN |
+| **TV 2** | *(Điền tên)* | E1 XML từ TV 1 + 2–3 clip CCTV & mốc sự cố từ TV 3 | `parser.py`, `noise_injector.py` (3 mức nhiễu + bộ lọc làm mượt), `ground_truth.py` → `sensor_data.csv` & `ground_truth.csv`; **thêm `video_virtual_loop.py`** (YOLOv8n + ByteTrack + đo ROI 3 vùng) xuất `video_sensor_data.csv` chuẩn Schema | Chương Thu thập dữ liệu cảm biến vòng từ, xử lý nhiễu & Vòng dò ảo CCTV |
+| **TV 3** | *(Điền tên)* | `sensor_data.csv` + 2–3 clip CCTV thô | California Gốc, #7, #8 kế thừa `BaseIncidentDetector` + Grid Search tối ưu `(T1..T5)` + phân tích độ nhạy 3 mức nhiễu & `wave_false_alarms` + lưu `cal8_params.json`; **hỗ trợ TV 2 tìm & gán nhãn mốc giây sự cố trên 2–3 clip CCTV** | Chương Thuật toán AID họ California, chống sóng nén & tối ưu ngưỡng |
+| **TV 4** | *(Điền tên & MSSV)* | `sensor_data.csv` + SUMO TraCI | Đối chứng chính **MLP** (kèm RF tham khảo, Feature Importance) + `mlp_model.joblib` cho Sim-to-Real → `predictions_mlp.csv`; VSL Controller (`100→80→60 km/h`) → `vsl_comparison.csv` *(bắt buộc cài Eclipse SUMO để chạy TraCI Closed-loop)* | Chương Mô hình MLP đối chứng & Điều khiển tốc độ biến thiên VSL |
 | **TV 5** | **Phan Thanh Tùng** (`066206004656`) *(Leader)* | `ground_truth.csv`, `predictions_*.csv`, `vsl_comparison.csv`, `video_sensor_data.csv` | Bộ tính `DR, FAR, MTTD, PI, ROC/AUC` + Dashboard Streamlit TMC hoàn chỉnh (bản đồ 5 km, VSL, Replay & **Tab Sim-to-Real Video Verification**) | Chương Đánh giá thực nghiệm (SUMO + Sim-to-Real) & Demo TMC |
 
 ### Ma trận RACI (Ai làm — Ai chịu trách nhiệm cuối)
@@ -57,8 +57,8 @@
 ## 4. Lộ Trình 10 Tuần (5 Sprints × 2 Tuần)
 
 - **Sprint 1 — Tuần 1–2 (Khởi động, Setup & Chạy thông mạch Mock):**
-  - Cả 5 người setup `.venv`, chạy `pytest -v` (35/35 pass), mở PR đầu tiên vào `dev` làm quen quy trình Git + CI.
-  - TV 1 cài Eclipse SUMO + biên dịch mạng 12 đoạn 500 m (`seg_00..seg_11`) chạy xe cơ bản trên `sumo-gui`.
+  - Cả 5 người setup `.venv`, chạy `pytest -v` (đảm bảo **71+ passing tests**, 100% pass), mở PR đầu tiên vào `dev` làm quen quy trình Git + CI.
+  - TV 1 & TV 4 cài Eclipse SUMO; TV 1 biên dịch mạng 12 đoạn 500 m (`seg_00..seg_11`) chạy xe cơ bản trên `sumo-gui`.
   - TV 2–TV 5 mở rộng tính năng và unit test TDD trên Mock Data.
   - **Gate 1 (Cuối Tuần 2):** Merge vòng 1 vào `dev`, CI xanh 100%, TV 1 xác nhận mạng SUMO chạy ổn định.
 
@@ -94,8 +94,9 @@
 > **Link repo:** `<dán-link-GitHub>`
 >
 > **Nhiệm vụ chuẩn bị trước buổi Kick-off ngày mai (15 phút):**
-> 1. Cài Python 3.11+ và Git (riêng TV 1 cài thêm Eclipse SUMO).
-> 2. Clone repo, chạy lệnh cài `.venv` theo mục Quickstart trong `README.md` và chạy thử `pytest -v`.
-> 3. Đọc trước `docs/DATA_CONTRACT.md` và `CONTRIBUTING.md` (mỗi bạn chỉ code trên nhánh `feat/tvX-*` và thư mục `src/tvX_*/` của mình, tuyệt đối không đẩy trực tiếp lên `main`).
+> 1. Mở file [`docs/ITS_Team_Task_Assignment_and_Conventions.xlsx`](ITS_Team_Task_Assignment_and_Conventions.xlsx) (sheet `01_Chon_Vai_Tro`) để xem chi tiết công việc & quy ước nhóm, sau đó đăng ký chọn vai **TV 1 → TV 4** (mình giữ **TV 5 — Leader**).
+> 2. Cài Python 3.11+ và Git (riêng **TV 1 và TV 4** cài thêm Eclipse SUMO; **TV 2** cài thêm gói video sau khi nhận vai).
+> 3. Clone repo, chạy lệnh cài `.venv` theo mục Quickstart trong `README.md` và chạy thử `pytest -v` (đảm bảo **71+ passing tests**, 100% pass).
+> 4. Đọc trước `docs/DATA_CONTRACT.md` và `CONTRIBUTING.md` (mỗi bạn chỉ code trên nhánh `feat/tvX-*` và thư mục `src/tvX_*/` của mình; file `.xml`, `.mp4`, `.joblib` nặng trao đổi qua 5 thư mục Google Drive chung `01_SUMO_Raw_XML/`..`05_Report_and_Slides/`, tuyệt đối không đẩy lên Git hoặc đẩy trực tiếp lên `main`).
 >
 > Sáng mai lúc `<giờ>` nhóm họp Kick-off 30 phút chốt vai trò TV1–TV5, giao Issue Tuần 1 và bắt đầu chạy Sprint 1 luôn nhé!

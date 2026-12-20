@@ -1,0 +1,133 @@
+{
+  "generated_at_utc": "2026-12-19T17:41:59.001074+00:00",
+  "processed_dir": "C:\\Users\\Lenovo\\Downloads\\Chuyên đề Hệ thống giao thông thông minh\\its-highway-aid-vsl\\data\\processed",
+  "output_dir": "C:\\Users\\Lenovo\\Downloads\\Chuyên đề Hệ thống giao thông thông minh\\its-highway-aid-vsl\\data\\outputs",
+  "assets_dir": "C:\\Users\\Lenovo\\Downloads\\Chuyên đề Hệ thống giao thông thông minh\\its-highway-aid-vsl\\docs\\report_assets",
+  "scenario_id": "vn_bad_high_acc2",
+  "showcase_timestamp_s": 1680,
+  "primary_model": "cal_8",
+  "compare_model": "mlp",
+  "sim_to_real_source": "demo_trace",
+  "formats": [
+    "png",
+    "svg"
+  ],
+  "width_px": 1200,
+  "height_px": 620,
+  "scale": 3.0,
+  "effective_dpi_approx": 300,
+  "figures": [
+    {
+      "stem": "fig01_corridor_profile",
+      "files": [
+        "fig01_corridor_profile.png",
+        "fig01_corridor_profile.svg"
+      ]
+    },
+    {
+      "stem": "fig02_spacetime_speed",
+      "files": [
+        "fig02_spacetime_speed.png",
+        "fig02_spacetime_speed.svg"
+      ]
+    },
+    {
+      "stem": "fig03_spacetime_occupancy",
+      "files": [
+        "fig03_spacetime_occupancy.png",
+        "fig03_spacetime_occupancy.svg"
+      ]
+    },
+    {
+      "stem": "fig04_roc_comparison",
+      "files": [
+        "fig04_roc_comparison.png",
+        "fig04_roc_comparison.svg"
+      ]
+    },
+    {
+      "stem": "fig05_confusion_matrix_cal_8",
+      "files": [
+        "fig05_confusion_matrix_cal_8.png",
+        "fig05_confusion_matrix_cal_8.svg"
+      ]
+    },
+    {
+      "stem": "fig05b_confusion_matrix_mlp",
+      "files": [
+        "fig05b_confusion_matrix_mlp.png",
+        "fig05b_confusion_matrix_mlp.svg"
+      ]
+    },
+    {
+      "stem": "fig06_segmented_far_behavior",
+      "files": [
+        "fig06_segmented_far_behavior.png",
+        "fig06_segmented_far_behavior.svg"
+      ]
+    },
+    {
+      "stem": "fig07_vsl_cumulative_delay",
+      "files": [
+        "fig07_vsl_cumulative_delay.png",
+        "fig07_vsl_cumulative_delay.svg"
+      ]
+    },
+    {
+      "stem": "fig08_vsl_station_impact",
+      "files": [
+        "fig08_vsl_station_impact.png",
+        "fig08_vsl_station_impact.svg"
+      ]
+    },
+    {
+      "stem": "fig09_sim_to_real_timeline",
+      "files": [
+        "fig09_sim_to_real_timeline.png",
+        "fig09_sim_to_real_timeline.svg"
+      ]
+    },
+    {
+      "stem": "fig11_pr_comparison",
+      "files": [
+        "fig11_pr_comparison.png",
+        "fig11_pr_comparison.svg"
+      ]
+    },
+    {
+      "stem": "fig12_mttd_distribution",
+      "files": [
+        "fig12_mttd_distribution.png",
+        "fig12_mttd_distribution.svg"
+      ]
+    },
+    {
+      "stem": "fig13_feature_importance_rf",
+      "files": [
+        "fig13_feature_importance_rf.png",
+        "fig13_feature_importance_rf.svg"
+      ]
+    },
+    {
+      "stem": "fig14_vsl_safety_smoothness",
+      "files": [
+        "fig14_vsl_safety_smoothness.png",
+        "fig14_vsl_safety_smoothness.svg"
+      ]
+    }
+  ],
+  "tables": [
+    "table01_aid_benchmark.md",
+    "table01_aid_benchmark.tex",
+    "table02_segmented_behavior.md",
+    "table02_segmented_behavior.tex",
+    "table03_vsl_kpi_summary.md",
+    "table03_vsl_kpi_summary.tex",
+    "table04_bootstrap_ci.md",
+    "table04_bootstrap_ci.tex",
+    "table05_mcnemar_pairwise.md",
+    "table05_mcnemar_pairwise.tex",
+    "table06_vsl_safety_compliance.md",
+    "table06_vsl_safety_compliance.tex"
+  ]
+}

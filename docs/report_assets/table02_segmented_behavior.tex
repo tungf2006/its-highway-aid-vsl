@@ -1,0 +1,21 @@
+\begin{table}[htbp]
+\centering
+\caption{Phân tích hiệu năng AID phân tầng theo hành vi lái xe (vn\_standard vs vn\_bad)}
+\label{tab:segmented_behavior}
+\begin{tabular}{lrrrrrr}
+\toprule
+segment & model\_name & DR\_pct & FAR\_pct & MTTD\_s & PI & wave\_false\_alarms \\
+\midrule
+vn\_standard & cal\_orig & 100 & 0 & 0 & 0.0002 & 0 \\
+vn\_bad & cal\_orig & 100 & 0.5560 & 0 & 0.0083 & 12 \\
+vn\_standard & cal\_7 & 100 & 0 & 30.00 & 0.0003 & 0 \\
+vn\_bad & cal\_7 & 100 & 0.3422 & 30.00 & 0.0103 & 6 \\
+vn\_standard & cal\_8 & 100 & 0 & 30.00 & 0.0003 & 0 \\
+vn\_bad & cal\_8 & 100 & 0.0428 & 30.00 & 0.0013 & 0 \\
+vn\_standard & rf & 100 & 0 & 30.00 & 0.0003 & 0 \\
+vn\_bad & rf & 100 & 0.2994 & 45.00 & 0.0135 & 6 \\
+vn\_standard & mlp & 100 & 0 & 30.00 & 0.0003 & 0 \\
+vn\_bad & mlp & 100 & 0.2994 & 30.00 & 0.0090 & 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
