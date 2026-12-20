@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from src.common.config import SAMPLING_INTERVAL_S, load_config
+from src.tv1_simulation.network_builder import ensure_sumo_home, resolve_sumo_binary
 
 VALID_INCIDENT_EVENT_TYPES: frozenset[str] = frozenset({"breakdown_1lane", "accident_2lanes"})
 VALID_MAIN_LANES: frozenset[int] = frozenset({1, 2, 3})
@@ -147,7 +148,16 @@ def run_sumo_incident_scenario(
 
     traci = _load_traci(traci_module)
     sumo_binary = "sumo-gui" if use_gui else "sumo"
-    sumo_cmd = [sumo_binary, "-c", str(cfg_path)]
+    sumocfg_arg = str(cfg_path)
+    if traci_module is None:
+        ensure_sumo_home()
+        sumo_binary = resolve_sumo_binary(sumo_binary)
+        try:
+            rel_cfg = cfg_path.resolve().relative_to(Path.cwd().resolve())
+            sumocfg_arg = str(rel_cfg)
+        except ValueError:
+            pass
+    sumo_cmd = [sumo_binary, "-c", sumocfg_arg]
     if output_prefix:
         sumo_cmd.extend(["--output-prefix", output_prefix])
 
