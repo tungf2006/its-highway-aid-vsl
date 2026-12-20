@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies (excluding SUMO binary)
         run: |
           python -m pip install --upgrade pip
-          pip install numpy pandas pyyaml scipy scikit-learn joblib pytest pytest-cov plotly "streamlit>=1.68.0" ruff mypy types-PyYAML
+          pip install -r requirements-dev.txt
 
       - name: Lint with ruff
         run: ruff check src scripts tests streamlit_app.py
