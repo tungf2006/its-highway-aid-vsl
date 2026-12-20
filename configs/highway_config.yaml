@@ -80,3 +80,8 @@ evaluation:
     n: 1.0
     p: 1.0
     q: 1.0
+  # Single Source of Truth for statistical evaluation (used by run_full_evaluation & export_report_assets)
+  bootstrap:
+    n_bootstrap: 500
+    ci_level: 0.95
+    random_state: 42

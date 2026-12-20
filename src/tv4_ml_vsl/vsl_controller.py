@@ -19,6 +19,12 @@ class RuleBasedVSLController(BaseVSLController):
     - Target posted speeds are ``S_k -> 60``, ``S_{k-1} -> 80``, ``S_{k-2} -> 80``
       (all other stations ``100 km/h``), taking ``min()`` across overlapping incidents
       and ignoring out-of-bounds indices (never wrapping negative station indices).
+    - Note on downstream release boundary: ``S_{k+1}`` intentionally remains ``100 km/h``
+      (``release_mode="immediate"`` contract verified by ``tests/test_tv4_ml_vsl.py``),
+      which produces a benign ``+40 km/h`` exit jump flagged under
+      ``downstream_release_violations`` in ``compute_vsl_safety_metrics()`` while keeping
+      ``upstream_decel_violations == 0``. Opt-in ``release_mode="gradual_downstream"``
+      (``S_{k+1} -> 80 km/h``) is planned in ``docs/FUTURE_DEVELOPMENT_PLAN.md``.
     - Speed drops and restorations are capped at ``max_step_change_kmh`` (default ``20 km/h``)
       per 30-second control step.
     - After an incident clears (target > current), each affected station holds its current
@@ -70,6 +76,8 @@ class RuleBasedVSLController(BaseVSLController):
 
     def _compute_target_speeds(self, pair_alarms: list[dict[str, Any]]) -> dict[str, float]:
         targets: dict[str, float] = {sid: self.normal_speed_kmh for sid in STATION_IDS}
+        # Upstream-only deceleration cascade (S_k=60, S_{k-1}=80, S_{k-2}=80); S_{k+1} stays 100 km/h
+        # (immediate downstream release — see class docstring & docs/FUTURE_DEVELOPMENT_PLAN.md).
         cascade_offsets: tuple[tuple[int, float], ...] = (
             (0, self.upstream_1_speed_kmh),
             (1, self.upstream_2_speed_kmh),

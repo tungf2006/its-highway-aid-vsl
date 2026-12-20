@@ -18,7 +18,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.common.config import OUTPUT_DATA_DIR, PROCESSED_DATA_DIR  # noqa: E402
+from src.common.config import OUTPUT_DATA_DIR, PROCESSED_DATA_DIR, load_config  # noqa: E402
 from src.tv5_eval_dashboard.charts import (  # noqa: E402
     build_confusion_matrix_figure,
     build_corridor_profile_figure,
@@ -482,11 +482,21 @@ def export_report_assets(
         )
     )
 
+    boot_cfg = load_config().get("evaluation", {}).get("bootstrap", {})
+    n_bootstrap = int(boot_cfg.get("n_bootstrap", 500))
+    ci_level = float(boot_cfg.get("ci_level", 0.95))
+    random_state = int(boot_cfg.get("random_state", 42))
     ci_rows: list[dict[str, Any]] = []
     for m_name in MODEL_ORDER:
         if m_name not in predictions:
             continue
-        ci = compute_aid_bootstrap_ci(gt_df, predictions[m_name], n_bootstrap=500, random_state=42)
+        ci = compute_aid_bootstrap_ci(
+            gt_df,
+            predictions[m_name],
+            n_bootstrap=n_bootstrap,
+            ci_level=ci_level,
+            random_state=random_state,
+        )
         ci_rows.append(
             {
                 "model_name": m_name,

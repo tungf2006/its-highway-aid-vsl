@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.common.config import OUTPUT_DATA_DIR, PROCESSED_DATA_DIR  # noqa: E402
+from src.common.config import OUTPUT_DATA_DIR, PROCESSED_DATA_DIR, load_config  # noqa: E402
 from src.common.schemas import (  # noqa: E402
     validate_ground_truth,
     validate_predictions,
@@ -186,9 +186,19 @@ def run_full_evaluation(
     segmented_path = out_path / "metrics_segmented.csv"
     segmented_df.to_csv(segmented_path, index=False)
 
-    # Statistical tests (2A): Bootstrap 95% CI & Pairwise McNemar
+    # Statistical tests (2A): Bootstrap CI & Pairwise McNemar (parameters from highway_config.yaml)
+    boot_cfg = load_config().get("evaluation", {}).get("bootstrap", {})
+    n_bootstrap = int(boot_cfg.get("n_bootstrap", 500))
+    ci_level = float(boot_cfg.get("ci_level", 0.95))
+    random_state = int(boot_cfg.get("random_state", 42))
     bootstrap_results = {
-        m_name: compute_aid_bootstrap_ci(gt_df, p_df, n_bootstrap=500, random_state=42)
+        m_name: compute_aid_bootstrap_ci(
+            gt_df,
+            p_df,
+            n_bootstrap=n_bootstrap,
+            ci_level=ci_level,
+            random_state=random_state,
+        )
         for m_name, p_df in predictions_map.items()
     }
     mcnemar_df = compute_pairwise_mcnemar_matrix(gt_df, predictions_map, model_order=CANONICAL_MODELS)
