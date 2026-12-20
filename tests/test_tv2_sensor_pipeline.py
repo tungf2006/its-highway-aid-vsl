@@ -288,7 +288,7 @@ def test_ground_truth_pair_mapping_and_wave_events() -> None:
         ("sc_2", 120, "P01"),
     }
     actual_wave_keys = set(
-        zip(wave_rows["scenario_id"], wave_rows["timestamp"], wave_rows["pair_id"])
+        zip(wave_rows["scenario_id"], wave_rows["timestamp"], wave_rows["pair_id"], strict=True)
     )
     assert actual_wave_keys == expected_wave_keys
     # Incident rows unchanged

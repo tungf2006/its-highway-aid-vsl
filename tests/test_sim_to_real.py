@@ -43,7 +43,9 @@ def _build_synthetic_video_sensor_df() -> pd.DataFrame:
                 dets.append(FrameDetection(track_id=sec + 1000, cx_norm=0.45, cy_norm=0.35, speed_kmh=96.0))
         else:
             # Incident between S00 and S01: S00 heavily occupied & slow, S01 nearly empty, 1 emergency violator
-            dets.append(FrameDetection(track_id=2000 + (sec // 6), cx_norm=0.45, cy_norm=0.72, speed_kmh=18.0))
+            dets.append(
+                FrameDetection(track_id=2000 + (sec // 6), cx_norm=0.45, cy_norm=0.72, speed_kmh=18.0)
+            )
             if sec % 15 == 0:
                 dets.append(FrameDetection(track_id=5000 + sec, cx_norm=0.90, cy_norm=0.72, speed_kmh=40.0))
             if sec % 10 == 0:

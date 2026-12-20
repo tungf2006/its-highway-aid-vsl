@@ -93,9 +93,7 @@ def extract_pair_features(sensor_df: pd.DataFrame) -> pd.DataFrame:
     """
     validate_sensor_data(sensor_df)
 
-    ordered = sensor_df.sort_values(
-        by=["scenario_id", "timestamp", "station_id"], kind="mergesort"
-    )
+    ordered = sensor_df.sort_values(by=["scenario_id", "timestamp", "station_id"], kind="mergesort")
     rows: list[dict[str, object]] = []
 
     for scenario_id, scenario_df in ordered.groupby("scenario_id", sort=True):

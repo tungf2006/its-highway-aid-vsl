@@ -18,9 +18,7 @@ _STATION_TO_VSL_EDGE: dict[str, str] = {
 def station_to_vsl_edge(station_id: str) -> str:
     """Map sensor station S{k:02d} to its upstream 500 m approach edge seg_{k:02d}."""
     if station_id not in _STATION_TO_VSL_EDGE:
-        raise ValueError(
-            f"Unknown station_id '{station_id}'. Expected one of {STATION_IDS}."
-        )
+        raise ValueError(f"Unknown station_id '{station_id}'. Expected one of {STATION_IDS}.")
     return _STATION_TO_VSL_EDGE[station_id]
 
 
@@ -53,15 +51,11 @@ def build_sumo_xml_files(
 
     behaviors = sim_cfg["behaviors"]
     if behavior not in behaviors:
-        raise ValueError(
-            f"Unknown behavior '{behavior}'. Expected one of {sorted(behaviors)}."
-        )
+        raise ValueError(f"Unknown behavior '{behavior}'. Expected one of {sorted(behaviors)}.")
 
     demand_levels = sim_cfg["demand_levels_vph"]
     if demand_level not in demand_levels:
-        raise ValueError(
-            f"Unknown demand_level '{demand_level}'. Expected one of {sorted(demand_levels)}."
-        )
+        raise ValueError(f"Unknown demand_level '{demand_level}'. Expected one of {sorted(demand_levels)}.")
 
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -347,11 +341,7 @@ def compile_sumo_network(
     if not edges.is_file():
         raise FileNotFoundError(f"Edges XML file not found: {edges}")
 
-    net_out = (
-        Path(output_net_path)
-        if output_net_path is not None
-        else nodes.parent / "highway.net.xml"
-    )
+    net_out = Path(output_net_path) if output_net_path is not None else nodes.parent / "highway.net.xml"
     net_out.parent.mkdir(parents=True, exist_ok=True)
 
     cmd = [

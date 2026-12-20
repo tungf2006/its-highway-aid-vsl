@@ -10,9 +10,7 @@ from typing import Any
 
 from src.common.config import SAMPLING_INTERVAL_S, load_config
 
-VALID_INCIDENT_EVENT_TYPES: frozenset[str] = frozenset(
-    {"breakdown_1lane", "accident_2lanes"}
-)
+VALID_INCIDENT_EVENT_TYPES: frozenset[str] = frozenset({"breakdown_1lane", "accident_2lanes"})
 VALID_MAIN_LANES: frozenset[int] = frozenset({1, 2, 3})
 
 
@@ -30,9 +28,7 @@ def position_to_edge_offset(position_m: float) -> tuple[str, float]:
     spacing_m = float(sensors_cfg["spacing_m"])
 
     if not (start_m <= pos < end_m):
-        raise ValueError(
-            f"position_m={pos} is outside the study corridor [{start_m}, {end_m})."
-        )
+        raise ValueError(f"position_m={pos} is outside the study corridor [{start_m}, {end_m}).")
 
     seg_idx = int(pos // spacing_m)
     local_offset = float(pos % spacing_m)
@@ -106,7 +102,7 @@ def _load_traci(traci_module: Any | None) -> Any:
     if traci_module is not None:
         return traci_module
     try:
-        import traci  # type: ignore[import-not-found]
+        import traci
     except ImportError as exc:
         raise RuntimeError(
             "SUMO/TraCI is unavailable. Install Eclipse SUMO and the 'traci' Python package "
@@ -181,11 +177,7 @@ def run_sumo_incident_scenario(
                     obstacle_ids.append(veh_id)
 
             if event is not None and step == event.end_t and obstacle_ids:
-                active_ids = (
-                    set(traci.vehicle.getIDList())
-                    if hasattr(traci.vehicle, "getIDList")
-                    else None
-                )
+                active_ids = set(traci.vehicle.getIDList()) if hasattr(traci.vehicle, "getIDList") else None
                 for veh_id in obstacle_ids:
                     if active_ids is None or veh_id in active_ids:
                         traci.vehicle.remove(veh_id)

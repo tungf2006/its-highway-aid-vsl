@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 import math
+from abc import ABC, abstractmethod
 from typing import Any
 
 import pandas as pd
@@ -40,9 +40,7 @@ class BaseIncidentDetector(ABC):
         """Run the detector offline over a multi-scenario sensor_data DataFrame."""
         validate_sensor_data(sensor_df)
 
-        ordered = sensor_df.sort_values(
-            by=["scenario_id", "timestamp", "station_id"], kind="mergesort"
-        )
+        ordered = sensor_df.sort_values(by=["scenario_id", "timestamp", "station_id"], kind="mergesort")
         rows: list[dict[str, Any]] = []
 
         for scenario_id, scenario_df in ordered.groupby("scenario_id", sort=True):
@@ -64,9 +62,7 @@ class BaseIncidentDetector(ABC):
                 for pred in step_preds:
                     alarm_state = int(pred["alarm_state"])
                     pred_incident = (
-                        int(pred["pred_incident"])
-                        if "pred_incident" in pred
-                        else int(alarm_state == 2)
+                        int(pred["pred_incident"]) if "pred_incident" in pred else int(alarm_state == 2)
                     )
                     raw_score = float(pred["score"])
                     if not math.isfinite(raw_score):

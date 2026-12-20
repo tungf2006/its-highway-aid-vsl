@@ -298,7 +298,10 @@ def test_mlp_handles_severe_class_imbalance() -> None:
     mlp = MLIncidentDetector(model_type="mlp", persistence_steps=1, balance_classes=True, random_state=42)
     mlp.fit(s_df, gt_df)
     pred_df = mlp.detect_batch(s_df)
-    assert int(pred_df[(pred_df["pair_id"] == "P04") & (pred_df["timestamp"] == 930)]["pred_incident"].iloc[0]) == 1
+    assert (
+        int(pred_df[(pred_df["pair_id"] == "P04") & (pred_df["timestamp"] == 930)]["pred_incident"].iloc[0])
+        == 1
+    )
 
 
 class _FakeClosedLoopEdgeAPI:
@@ -342,7 +345,7 @@ class _FakeClosedLoopVehicleAPI:
         self._clock = clock
         self._active: set[str] = {"car_1"}
 
-    def add(self, vehID: str, routeID: str, **kwargs: Any) -> None:
+    def add(self, vehID: str, routeID: str, **kwargs: object) -> None:
         self._active.add(vehID)
 
     def moveTo(self, vehID: str, laneID: str, pos: float) -> None:
