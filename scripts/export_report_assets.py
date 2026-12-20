@@ -486,7 +486,7 @@ def export_report_assets(
     for m_name in MODEL_ORDER:
         if m_name not in predictions:
             continue
-        ci = compute_aid_bootstrap_ci(gt_df, predictions[m_name], n_bootstrap=300, random_state=42)
+        ci = compute_aid_bootstrap_ci(gt_df, predictions[m_name], n_bootstrap=500, random_state=42)
         ci_rows.append(
             {
                 "model_name": m_name,
