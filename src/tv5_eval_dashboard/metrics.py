@@ -6,9 +6,16 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import auc, roc_auc_score, roc_curve
+from scipy.stats import binomtest, chi2
+from sklearn.metrics import (
+    auc,
+    average_precision_score,
+    precision_recall_curve,
+    roc_auc_score,
+    roc_curve,
+)
 
-from src.common.config import SAMPLING_INTERVAL_S, load_config
+from src.common.config import SAMPLING_INTERVAL_S, STATION_IDS, load_config
 from src.common.schemas import (
     validate_ground_truth,
     validate_predictions,
@@ -94,9 +101,7 @@ def _compute_aid_metrics_from_aligned(
             start_t = int(grp["incident_start_t"].iloc[0])
             end_t = int(grp["incident_end_t"].iloc[0])
             hits = grp[
-                (grp["timestamp"] >= start_t)
-                & (grp["timestamp"] <= end_t)
-                & (grp["pred_incident"] == 1)
+                (grp["timestamp"] >= start_t) & (grp["timestamp"] <= end_t) & (grp["pred_incident"] == 1)
             ]
             if not hits.empty:
                 detected_incidents += 1
@@ -115,19 +120,15 @@ def _compute_aid_metrics_from_aligned(
     # Performance Index (lower is better; floor zero terms to avoid PI collapsing to 0)
     dr_term = max((100.0 - dr_pct) / 100.0, _PI_DR_FLOOR) ** n_w
     far_term = max(far_pct, _PI_FAR_FLOOR) ** p_w
-    mttd_for_pi = (
-        _PI_MTTD_FALLBACK_S
-        if mttd_s is None
-        else max(float(mttd_s), _PI_MTTD_FLOOR)
-    )
-    pi_val = float(dr_term * far_term * (mttd_for_pi ** q_w))
+    mttd_for_pi = _PI_MTTD_FALLBACK_S if mttd_s is None else max(float(mttd_s), _PI_MTTD_FLOOR)
+    pi_val = float(dr_term * far_term * (mttd_for_pi**q_w))
 
-    # ROC-AUC (None when ground truth is single-class)
+    # ROC-AUC & PR-AUC (None when ground truth is single-class)
     y_true = merged["is_incident"].to_numpy(dtype=int)
     y_score = merged["score"].to_numpy(dtype=float)
-    roc_auc: float | None = (
-        float(roc_auc_score(y_true, y_score)) if len(np.unique(y_true)) >= 2 else None
-    )
+    has_two_classes = len(np.unique(y_true)) >= 2
+    roc_auc: float | None = float(roc_auc_score(y_true, y_score)) if has_two_classes else None
+    pr_auc: float | None = float(average_precision_score(y_true, y_score)) if has_two_classes else None
 
     # Compression-wave false alarms (non-incident wave rows with confirmed alarm)
     wave_false_alarms = int(
@@ -153,6 +154,7 @@ def _compute_aid_metrics_from_aligned(
         "MTTD_s": mttd_s,
         "PI": pi_val,
         "ROC_AUC": roc_auc,
+        "PR_AUC": pr_auc,
         "wave_false_alarms": wave_false_alarms,
     }
 
@@ -356,11 +358,298 @@ def compute_roc_data(
     return fpr, tpr, auc_val
 
 
+def compute_pr_data(
+    gt_df: pd.DataFrame,
+    pred_df: pd.DataFrame,
+) -> tuple[np.ndarray, np.ndarray, float, float]:
+    """Return (recall, precision, average_precision, positive_prevalence) for PR curves."""
+    merged = _align_gt_and_pred(gt_df, pred_df)
+    y_true = merged["is_incident"].to_numpy(dtype=int)
+    y_score = merged["score"].to_numpy(dtype=float)
+
+    if len(np.unique(y_true)) < 2:
+        raise ValueError(
+            "Cannot compute PR curve: ground truth must contain both positive and negative classes"
+        )
+
+    precision, recall, _thresholds = precision_recall_curve(y_true, y_score)
+    ap_val = float(average_precision_score(y_true, y_score))
+    prevalence = float(np.mean(y_true))
+    return recall, precision, ap_val, prevalence
+
+
+_DELAY_COLUMNS: list[str] = [
+    "model_name",
+    "scenario_id",
+    "scenario_group",
+    "incident_id",
+    "pair_id",
+    "incident_type",
+    "incident_start_t",
+    "incident_end_t",
+    "detected",
+    "first_alarm_t",
+    "mttd_s",
+]
+
+
+def compute_incident_detection_delays(
+    gt_df: pd.DataFrame,
+    pred_df: pd.DataFrame,
+) -> pd.DataFrame:
+    """Return per-incident detection status and delay (MTTD_s) for boxplot/distribution plots."""
+    merged = _align_gt_and_pred(gt_df, pred_df)
+    model_name = str(merged["model_name"].iloc[0])
+    inc_df = merged[merged["is_incident"] == 1]
+
+    if inc_df.empty:
+        return pd.DataFrame(columns=_DELAY_COLUMNS)
+
+    rows: list[dict[str, Any]] = []
+    for (scn_id, inc_id, pair_id), grp in inc_df.groupby(
+        ["scenario_id", "incident_id", "pair_id"], sort=True
+    ):
+        scn_str = str(scn_id)
+        start_t = int(grp["incident_start_t"].iloc[0])
+        end_t = int(grp["incident_end_t"].iloc[0])
+        inc_type = str(grp["incident_type"].iloc[0])
+        hits = grp[(grp["timestamp"] >= start_t) & (grp["timestamp"] <= end_t) & (grp["pred_incident"] == 1)]
+        if not hits.empty:
+            hit_ts = int(hits["timestamp"].min())
+            first_alarm_t: int | None = hit_ts
+            mttd_s: float | None = float(hit_ts - start_t)
+            detected = True
+        else:
+            first_alarm_t = None
+            mttd_s = None
+            detected = False
+
+        rows.append(
+            {
+                "model_name": model_name,
+                "scenario_id": scn_str,
+                "scenario_group": _classify_scenario_group(scn_str),
+                "incident_id": str(inc_id),
+                "pair_id": str(pair_id),
+                "incident_type": inc_type,
+                "incident_start_t": start_t,
+                "incident_end_t": end_t,
+                "detected": detected,
+                "first_alarm_t": first_alarm_t,
+                "mttd_s": mttd_s,
+            }
+        )
+
+    return pd.DataFrame(rows, columns=_DELAY_COLUMNS)
+
+
+def _percentile_ci(
+    samples: np.ndarray,
+    *,
+    point: float | None,
+    ci_level: float,
+) -> dict[str, float | None]:
+    alpha = 1.0 - ci_level
+    finite = samples[np.isfinite(samples)]
+    if finite.size == 0:
+        return {"point": point, "ci_low": None, "ci_high": None}
+    low, high = np.percentile(finite, [100.0 * alpha / 2.0, 100.0 * (1.0 - alpha / 2.0)])
+    return {"point": point, "ci_low": float(low), "ci_high": float(high)}
+
+
+def compute_aid_bootstrap_ci(
+    gt_df: pd.DataFrame,
+    pred_df: pd.DataFrame,
+    *,
+    n_bootstrap: int = 500,
+    ci_level: float = 0.95,
+    random_state: int = 42,
+) -> dict[str, Any]:
+    """Estimate percentile bootstrap confidence intervals for DR, FAR, MTTD, and PI."""
+    if n_bootstrap < 10:
+        raise ValueError(f"n_bootstrap must be >= 10; got {n_bootstrap}")
+    if not (0.0 < ci_level < 1.0):
+        raise ValueError(f"ci_level must be strictly inside (0, 1); got {ci_level}")
+
+    merged = _align_gt_and_pred(gt_df, pred_df)
+    model_name = str(merged["model_name"].iloc[0])
+    pi_weights = load_config()["evaluation"]["pi_weights"]
+    point_metrics = _compute_aid_metrics_from_aligned(merged, model_name=model_name, pi_weights=pi_weights)
+
+    n_w = float(pi_weights["n"])
+    p_w = float(pi_weights["p"])
+    q_w = float(pi_weights["q"])
+
+    inc_df = merged[merged["is_incident"] == 1]
+    detected_flags: list[float] = []
+    delay_vals: list[float] = []
+    if not inc_df.empty:
+        for _key, grp in inc_df.groupby(["scenario_id", "incident_id", "pair_id"], sort=True):
+            start_t = int(grp["incident_start_t"].iloc[0])
+            end_t = int(grp["incident_end_t"].iloc[0])
+            hits = grp[
+                (grp["timestamp"] >= start_t) & (grp["timestamp"] <= end_t) & (grp["pred_incident"] == 1)
+            ]
+            if not hits.empty:
+                detected_flags.append(1.0)
+                delay_vals.append(float(int(hits["timestamp"].min()) - start_t))
+            else:
+                detected_flags.append(0.0)
+                delay_vals.append(np.nan)
+
+    rng = np.random.default_rng(random_state)
+    k_inc = len(detected_flags)
+    if k_inc > 0:
+        det_arr = np.asarray(detected_flags, dtype=float)
+        del_arr = np.asarray(delay_vals, dtype=float)
+        inc_idx = rng.integers(0, k_inc, size=(n_bootstrap, k_inc))
+        sampled_det = det_arr[inc_idx]
+        sampled_del = del_arr[inc_idx]
+        dr_samples = sampled_det.mean(axis=1) * 100.0
+        finite_mask = np.isfinite(sampled_del)
+        finite_counts = finite_mask.sum(axis=1)
+        finite_sums = np.where(finite_mask, sampled_del, 0.0).sum(axis=1)
+        mttd_samples = np.where(
+            finite_counts > 0,
+            finite_sums / np.maximum(finite_counts, 1),
+            np.nan,
+        )
+    else:
+        dr_samples = np.zeros(n_bootstrap, dtype=float)
+        mttd_samples = np.full(n_bootstrap, np.nan, dtype=float)
+
+    n_neg = int(point_metrics["non_incident_intervals"])
+    fp_count = int(point_metrics["false_alarms"])
+    if n_neg > 0:
+        p_fp = float(np.clip(fp_count / n_neg, 0.0, 1.0))
+        fp_samples = rng.binomial(n_neg, p_fp, size=n_bootstrap)
+        far_samples = (fp_samples / n_neg) * 100.0
+    else:
+        far_samples = np.zeros(n_bootstrap, dtype=float)
+
+    dr_terms = np.maximum((100.0 - dr_samples) / 100.0, _PI_DR_FLOOR) ** n_w
+    far_terms = np.maximum(far_samples, _PI_FAR_FLOOR) ** p_w
+    mttd_for_pi = np.where(
+        np.isfinite(mttd_samples),
+        np.maximum(mttd_samples, _PI_MTTD_FLOOR),
+        _PI_MTTD_FALLBACK_S,
+    )
+    pi_samples = dr_terms * far_terms * (mttd_for_pi**q_w)
+
+    return {
+        "model_name": model_name,
+        "n_bootstrap": int(n_bootstrap),
+        "ci_level": float(ci_level),
+        "DR_pct": _percentile_ci(dr_samples, point=float(point_metrics["DR_pct"]), ci_level=ci_level),
+        "FAR_pct": _percentile_ci(far_samples, point=float(point_metrics["FAR_pct"]), ci_level=ci_level),
+        "MTTD_s": _percentile_ci(
+            mttd_samples,
+            point=float(point_metrics["MTTD_s"]) if point_metrics["MTTD_s"] is not None else None,
+            ci_level=ci_level,
+        ),
+        "PI": _percentile_ci(pi_samples, point=float(point_metrics["PI"]), ci_level=ci_level),
+    }
+
+
+def compute_mcnemar_test(
+    gt_df: pd.DataFrame,
+    pred_df_a: pd.DataFrame,
+    pred_df_b: pd.DataFrame,
+    *,
+    alpha: float = 0.05,
+) -> dict[str, Any]:
+    """Run paired McNemar's test (exact binomial for discordant < 25, chi2-cc otherwise)."""
+    aligned_a = _align_gt_and_pred(gt_df, pred_df_a)
+    aligned_b = _align_gt_and_pred(gt_df, pred_df_b)
+
+    model_a = str(aligned_a["model_name"].iloc[0])
+    model_b = str(aligned_b["model_name"].iloc[0])
+
+    join_keys = ["scenario_id", "timestamp", "pair_id"]
+    paired = aligned_a[join_keys + ["is_incident", "pred_incident"]].merge(
+        aligned_b[join_keys + ["pred_incident"]],
+        on=join_keys,
+        how="inner",
+        suffixes=("_a", "_b"),
+        validate="one_to_one",
+    )
+
+    y_true = paired["is_incident"].to_numpy(dtype=int)
+    correct_a = paired["pred_incident_a"].to_numpy(dtype=int) == y_true
+    correct_b = paired["pred_incident_b"].to_numpy(dtype=int) == y_true
+
+    n11 = int(np.sum(correct_a & correct_b))
+    n10 = int(np.sum(correct_a & ~correct_b))
+    n01 = int(np.sum(~correct_a & correct_b))
+    n00 = int(np.sum(~correct_a & ~correct_b))
+    n_samples = int(len(paired))
+    discordant = n10 + n01
+
+    if discordant == 0:
+        statistic = 0.0
+        p_value = 1.0
+        method = "exact_binomial"
+    elif discordant < 25:
+        k_min = min(n10, n01)
+        statistic = float(k_min)
+        p_value = float(binomtest(k_min, n=discordant, p=0.5, alternative="two-sided").pvalue)
+        method = "exact_binomial"
+    else:
+        statistic = float(((abs(n10 - n01) - 1.0) ** 2) / discordant)
+        p_value = float(chi2.sf(statistic, df=1))
+        method = "chi2_continuity"
+
+    if n10 > n01:
+        better_model = model_a
+    elif n01 > n10:
+        better_model = model_b
+    else:
+        better_model = "tie"
+
+    return {
+        "model_a": model_a,
+        "model_b": model_b,
+        "n_samples": n_samples,
+        "n11_both_right": n11,
+        "n10_a_only_right": n10,
+        "n01_b_only_right": n01,
+        "n00_both_wrong": n00,
+        "discordant": discordant,
+        "accuracy_a": float(np.mean(correct_a)) if n_samples > 0 else 0.0,
+        "accuracy_b": float(np.mean(correct_b)) if n_samples > 0 else 0.0,
+        "statistic": statistic,
+        "p_value": p_value,
+        "method": method,
+        "alpha": float(alpha),
+        "significant": bool(p_value < alpha),
+        "better_model": better_model,
+    }
+
+
+def compute_pairwise_mcnemar_matrix(
+    gt_df: pd.DataFrame,
+    predictions: dict[str, pd.DataFrame],
+    *,
+    model_order: tuple[str, ...] | list[str] | None = None,
+    alpha: float = 0.05,
+) -> pd.DataFrame:
+    """Compute pairwise McNemar's test table for all unique model pairs."""
+    if model_order is not None:
+        ordered = [m for m in model_order if m in predictions]
+    else:
+        ordered = list(predictions.keys())
+
+    rows: list[dict[str, Any]] = []
+    for i in range(len(ordered)):
+        for j in range(i + 1, len(ordered)):
+            m_a, m_b = ordered[i], ordered[j]
+            rows.append(compute_mcnemar_test(gt_df, predictions[m_a], predictions[m_b], alpha=alpha))
+    return pd.DataFrame(rows)
+
+
 def _sum_final_corridor_delay(group_df: pd.DataFrame) -> float:
     """Take max across stations at each timestamp, then sum each scenario's final cumulative delay."""
-    corridor_by_ts = group_df.groupby(["scenario_id", "timestamp"], sort=True)[
-        "total_delay_veh_hr"
-    ].max()
+    corridor_by_ts = group_df.groupby(["scenario_id", "timestamp"], sort=True)["total_delay_veh_hr"].max()
     final_per_scenario = corridor_by_ts.groupby(level="scenario_id").last()
     return float(final_per_scenario.sum())
 
@@ -410,4 +699,127 @@ def compute_vsl_kpi_summary(vsl_df: pd.DataFrame) -> dict[str, Any]:
         "max_queue_reduction_pct": _reduction_pct(max_queue_no_vsl, max_queue_vsl),
         "mean_speed_no_vsl_kmh": mean_speed_no_vsl,
         "mean_speed_vsl_kmh": mean_speed_vsl,
+    }
+
+
+def _compute_group_smoothness_stats(
+    group_df: pd.DataFrame,
+    station_idx_map: dict[str, int],
+    max_spatial_jump_kmh: float,
+) -> tuple[float, float, float]:
+    """Return (mean_spatial_speed_std, mean_adj_speed_diff, shock_rate_pct)."""
+    ordered = group_df.copy()
+    ordered["_sidx"] = ordered["station_id"].astype(str).map(station_idx_map)
+    ordered = ordered.sort_values(["scenario_id", "timestamp", "_sidx"], kind="mergesort")
+
+    stds = ordered.groupby(["scenario_id", "timestamp"], sort=False)["mean_speed_kmh"].std(ddof=0)
+    mean_std = float(stds.dropna().mean()) if not stds.dropna().empty else 0.0
+
+    adj_diffs: list[np.ndarray] = []
+    for _key, grp in ordered.groupby(["scenario_id", "timestamp"], sort=False):
+        sidx = grp["_sidx"].to_numpy(dtype=int)
+        spd = grp["mean_speed_kmh"].to_numpy(dtype=float)
+        if len(sidx) < 2:
+            continue
+        consec = np.diff(sidx) == 1
+        if np.any(consec):
+            adj_diffs.append(np.abs(np.diff(spd))[consec])
+
+    if not adj_diffs:
+        return mean_std, 0.0, 0.0
+    all_diffs = np.concatenate(adj_diffs)
+    mean_adj = float(np.mean(all_diffs))
+    shock_rate = float(np.mean(all_diffs > max_spatial_jump_kmh + 1e-6) * 100.0)
+    return mean_std, mean_adj, shock_rate
+
+
+def compute_vsl_safety_metrics(
+    vsl_df: pd.DataFrame,
+    *,
+    max_spatial_jump_kmh: float = 20.0,
+    max_temporal_jump_kmh: float = 20.0,
+) -> dict[str, Any]:
+    """Evaluate VSL gantry step-change compliance (<=20 km/h) and traffic speed smoothness."""
+    validate_vsl_comparison(vsl_df)
+    present_groups = set(vsl_df["vsl_enabled"].astype(int).unique().tolist())
+    if present_groups != {0, 1}:
+        raise ValueError(
+            "vsl_comparison must include both vsl_enabled=0 and vsl_enabled=1 groups; "
+            f"got {sorted(present_groups)}"
+        )
+
+    station_idx_map = {sid: idx for idx, sid in enumerate(STATION_IDS)}
+    no_vsl = vsl_df[vsl_df["vsl_enabled"] == 0].copy()
+    with_vsl = vsl_df[vsl_df["vsl_enabled"] == 1].copy()
+
+    std_no, adj_no, shock_no = _compute_group_smoothness_stats(no_vsl, station_idx_map, max_spatial_jump_kmh)
+    std_vsl, adj_vsl, shock_vsl = _compute_group_smoothness_stats(
+        with_vsl, station_idx_map, max_spatial_jump_kmh
+    )
+
+    # Spatial gantry step compliance on vsl_enabled == 1
+    with_vsl["_sidx"] = with_vsl["station_id"].astype(str).map(station_idx_map)
+    spatial_ordered = with_vsl.sort_values(["scenario_id", "timestamp", "_sidx"], kind="mergesort")
+    spatial_jumps: list[np.ndarray] = []
+    for _key, grp in spatial_ordered.groupby(["scenario_id", "timestamp"], sort=False):
+        sidx = grp["_sidx"].to_numpy(dtype=int)
+        posted = grp["posted_speed_kmh"].to_numpy(dtype=float)
+        if len(sidx) < 2:
+            continue
+        consec = np.diff(sidx) == 1
+        if np.any(consec):
+            spatial_jumps.append(np.abs(np.diff(posted))[consec])
+
+    if spatial_jumps:
+        all_sp_jumps = np.concatenate(spatial_jumps)
+        total_sp_pairs = int(all_sp_jumps.size)
+        sp_violations = int(np.sum(all_sp_jumps > max_spatial_jump_kmh + 1e-6))
+        sp_compliance = float(((total_sp_pairs - sp_violations) / total_sp_pairs) * 100.0)
+        max_sp_jump = float(np.max(all_sp_jumps))
+    else:
+        total_sp_pairs = 0
+        sp_violations = 0
+        sp_compliance = 100.0
+        max_sp_jump = 0.0
+
+    # Temporal gantry step compliance on vsl_enabled == 1
+    temporal_ordered = with_vsl.sort_values(["scenario_id", "station_id", "timestamp"], kind="mergesort")
+    temporal_jumps: list[np.ndarray] = []
+    for _key, grp in temporal_ordered.groupby(["scenario_id", "station_id"], sort=False):
+        posted = grp["posted_speed_kmh"].to_numpy(dtype=float)
+        if len(posted) >= 2:
+            temporal_jumps.append(np.abs(np.diff(posted)))
+
+    if temporal_jumps:
+        all_tp_jumps = np.concatenate(temporal_jumps)
+        total_tp_steps = int(all_tp_jumps.size)
+        tp_violations = int(np.sum(all_tp_jumps > max_temporal_jump_kmh + 1e-6))
+        tp_compliance = float(((total_tp_steps - tp_violations) / total_tp_steps) * 100.0)
+        max_tp_jump = float(np.max(all_tp_jumps))
+    else:
+        total_tp_steps = 0
+        tp_violations = 0
+        tp_compliance = 100.0
+        max_tp_jump = 0.0
+
+    return {
+        "max_spatial_jump_limit_kmh": float(max_spatial_jump_kmh),
+        "max_temporal_jump_limit_kmh": float(max_temporal_jump_kmh),
+        "speed_std_no_vsl_kmh": std_no,
+        "speed_std_vsl_kmh": std_vsl,
+        "speed_std_reduction_pct": _reduction_pct(std_no, std_vsl),
+        "mean_adj_speed_diff_no_vsl_kmh": adj_no,
+        "mean_adj_speed_diff_vsl_kmh": adj_vsl,
+        "adj_speed_diff_reduction_pct": _reduction_pct(adj_no, adj_vsl),
+        "shock_rate_no_vsl_pct": shock_no,
+        "shock_rate_vsl_pct": shock_vsl,
+        "shock_rate_reduction_pct": _reduction_pct(shock_no, shock_vsl),
+        "total_adjacent_gantry_pairs": total_sp_pairs,
+        "spatial_step_violations": sp_violations,
+        "spatial_compliance_pct": sp_compliance,
+        "max_spatial_gantry_jump_kmh": max_sp_jump,
+        "total_temporal_steps": total_tp_steps,
+        "temporal_step_violations": tp_violations,
+        "temporal_compliance_pct": tp_compliance,
+        "max_temporal_gantry_jump_kmh": max_tp_jump,
     }

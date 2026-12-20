@@ -24,6 +24,10 @@ from src.tv3_california.algorithms import (  # noqa: E402
     CaliforniaOriginalDetector,
 )
 from src.tv4_ml_vsl.ml_models import evaluate_leave_one_scenario_out  # noqa: E402
+from src.tv5_eval_dashboard.manifest import (  # noqa: E402
+    build_experiment_manifest,
+    write_experiment_manifest,
+)
 from src.tv5_eval_dashboard.metrics import (  # noqa: E402
     compute_aid_metrics,
     compute_vsl_kpi_summary,
@@ -59,12 +63,8 @@ def main(
         "cal_orig": CaliforniaOriginalDetector().detect_batch(sensor_df),
         "cal_7": California7Detector().detect_batch(sensor_df),
         "cal_8": California8Detector().detect_batch(sensor_df),
-        "rf": evaluate_leave_one_scenario_out(
-            "rf", sensor_df, gt_df, random_state=seed
-        ),
-        "mlp": evaluate_leave_one_scenario_out(
-            "mlp", sensor_df, gt_df, random_state=seed
-        ),
+        "rf": evaluate_leave_one_scenario_out("rf", sensor_df, gt_df, random_state=seed),
+        "mlp": evaluate_leave_one_scenario_out("mlp", sensor_df, gt_df, random_state=seed),
     }
 
     metrics_rows: list[dict[str, Any]] = []
@@ -89,6 +89,17 @@ def main(
     summary_df.to_csv(summary_path, index=False)
 
     vsl_kpi = compute_vsl_kpi_summary(vsl_df)
+    manifest = build_experiment_manifest(
+        processed_dir=proc_path,
+        output_dir=out_path,
+        sensor_df=sensor_df,
+        gt_df=gt_df,
+        predictions_map=model_predictions,
+        summary_df=summary_df,
+        vsl_df=vsl_df,
+        vsl_kpi=vsl_kpi,
+    )
+    manifest_path = write_experiment_manifest(manifest, out_path)
 
     print("=== ITS Highway AID Benchmark Summary (sorted by PI ascending) ===")
     display_cols = [
@@ -124,8 +135,10 @@ def main(
         "vsl_path": vsl_path,
         "prediction_paths": prediction_paths,
         "summary_path": summary_path,
+        "manifest_path": manifest_path,
         "metrics_summary": summary_df,
         "vsl_kpi": vsl_kpi,
+        "manifest": manifest,
     }
 
 
