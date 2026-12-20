@@ -45,3 +45,9 @@ data/outputs/**/*.pkl
 # Temporary SUMO runtime outputs
 src/tv1_simulation/sumo_files/*.xml.tmp
 *.log
+
+# Test coverage artifacts
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
