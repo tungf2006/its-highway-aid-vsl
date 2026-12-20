@@ -18,13 +18,16 @@ from src.tv5_eval_dashboard.charts import (
     build_confusion_matrix_figure as _build_confusion_matrix_figure,
     build_corridor_profile_figure as _build_corridor_profile_figure,
     build_feature_importance_figure as _build_feature_importance_figure,
+    build_fundamental_diagram_figure as _build_fundamental_diagram_figure,
     build_mttd_distribution_figure as _build_mttd_distribution_figure,
     build_parallel_model_timeline_figure as _build_parallel_model_timeline_figure,
     build_pr_figure as _build_pr_figure,
+    build_reliability_diagram_figure as _build_reliability_diagram_figure,
     build_roc_figure as _build_roc_figure,
     build_segmented_bar_figure as _build_segmented_bar_figure,
     build_sim_to_real_timeline_figure as _build_sim_to_real_timeline_figure,
     build_space_time_heatmap_figure as _build_space_time_heatmap_figure,
+    build_traffic_shift_figure as _build_traffic_shift_figure,
     build_vsl_delay_figure as _build_vsl_delay_figure,
     build_vsl_safety_smoothness_figure as _build_vsl_safety_smoothness_figure,
     build_vsl_station_impact_figure as _build_vsl_station_impact_figure,
@@ -44,6 +47,13 @@ from src.tv5_eval_dashboard.data_loader import (
     resolve_data_dirs as _resolve_data_dirs,
 )
 from src.tv5_eval_dashboard.manifest import load_experiment_manifest
+from src.tv5_eval_dashboard.run_history import (
+    diff_run_snapshots,
+    list_run_snapshots,
+    load_run_snapshot,
+    resolve_history_dir,
+    save_run_snapshot,
+)
 from src.tv5_eval_dashboard.tabs import (
     render_benchmark_tab,
     render_corridor_tab,
@@ -54,6 +64,7 @@ from src.tv5_eval_dashboard.theme import (
     MODEL_COLORS,
     MODEL_LABELS,
     MODEL_ORDER,
+    PRESENTATION_CSS,
     TMC_CSS,
     format_reduction_delta as _format_reduction_delta,
     render_advisory_vsl_cards_html as _render_advisory_vsl_cards_html,
@@ -79,6 +90,80 @@ def _bootstrap_demo_artifacts(processed_dir: Path, output_dir: Path) -> None:
         strict_all_models=True,
     )
     clear_data_loader_caches()
+
+
+def _render_tech_lead_tools(output_dir: Path) -> None:
+    """Render compact CSV Contract Sandbox and Multi-Run Diff inside a collapsed sidebar expander."""
+    import pandas as pd
+
+    from src.common.schemas import (
+        validate_ground_truth,
+        validate_predictions,
+        validate_sensor_data,
+        validate_vsl_comparison,
+    )
+
+    st.caption("**1. Kiểm định nhanh CSV theo Data Contract**")
+    schema_key = st.selectbox(
+        "Loại bảng dữ liệu",
+        options=["sensor_data", "ground_truth", "predictions", "vsl_comparison"],
+        key="tl_csv_schema",
+    )
+    uploaded_csv = st.file_uploader(
+        "Tải CSV cần kiểm tra",
+        type=["csv"],
+        key="tl_csv_uploader",
+    )
+    validators = {
+        "sensor_data": validate_sensor_data,
+        "ground_truth": validate_ground_truth,
+        "predictions": validate_predictions,
+        "vsl_comparison": validate_vsl_comparison,
+    }
+    if uploaded_csv is not None:
+        try:
+            df = pd.read_csv(uploaded_csv)
+            validators[schema_key](df)
+            st.success(f"PASS `{schema_key}` ({len(df):,} dòng).")
+        except (
+            ValueError,
+            KeyError,
+            pd.errors.EmptyDataError,
+            pd.errors.ParserError,
+            UnicodeDecodeError,
+        ) as exc:
+            st.error(f"FAIL `{schema_key}`: {exc}")
+
+    st.divider()
+    st.caption("**2. So sánh 2 phiên đánh giá (Run History Diff)**")
+    snap_label = st.text_input("Nhãn phiên lưu", value="baseline", key="tl_snap_label")
+    if st.button("💾 Lưu snapshot hiện tại", key="tl_save_snap_btn"):
+        try:
+            snap_path = save_run_snapshot(output_dir, label=snap_label)
+            st.success(f"Đã lưu `{snap_path.name}`")
+        except FileNotFoundError as exc:
+            st.warning(str(exc))
+
+    history_dir = resolve_history_dir(output_dir)
+    snapshots = list_run_snapshots(history_dir)
+    if len(snapshots) >= 2:
+        snap_ids = [str(s["snapshot_id"]) for s in snapshots]
+        snap_map = {str(s["snapshot_id"]): Path(s["path"]) for s in snapshots}
+        base_id = st.selectbox("Bản gốc (Base)", options=snap_ids, index=1, key="tl_diff_base")
+        target_id = st.selectbox("Bản mới (Target)", options=snap_ids, index=0, key="tl_diff_target")
+        if base_id != target_id:
+            diff_res = diff_run_snapshots(
+                load_run_snapshot(snap_map[base_id]),
+                load_run_snapshot(snap_map[target_id]),
+            )
+            models_diff = diff_res["models_diff"]
+            if not models_diff.empty:
+                compact = models_diff[
+                    ["model_name", "DR_pct_delta", "FAR_pct_delta", "MTTD_s_delta", "PI_delta"]
+                ].copy()
+                st.dataframe(compact, width="stretch", hide_index=True)
+    else:
+        st.caption(f"Hiện có {len(snapshots)} snapshot. Lưu ít nhất 2 bản để xem chênh lệch.")
 
 
 def main() -> None:
@@ -153,19 +238,39 @@ def main() -> None:
     st.sidebar.header("🎛️ Bộ Điều Khiển TMC")
     scenarios = sorted(sensor_df["scenario_id"].astype(str).unique().tolist())
     default_scn_idx = scenarios.index("vn_bad_high_acc2") if "vn_bad_high_acc2" in scenarios else 0
+    available_models = [m for m in MODEL_ORDER if m in predictions]
+    default_model_idx = available_models.index("cal_8") if "cal_8" in available_models else 0
+
+    # Apply cross-tab Failure Case Inspector jump BEFORE rendering keyed sidebar selectboxes.
+    pending_jump = st.session_state.pop("tv5_pending_jump", None)
+    if isinstance(pending_jump, dict):
+        jump_scn = str(pending_jump.get("scenario_id", ""))
+        jump_model = str(pending_jump.get("model_name", ""))
+        if jump_scn in scenarios:
+            st.session_state["tv5_selected_scenario"] = jump_scn
+        if jump_model in available_models:
+            st.session_state["tv5_selected_model"] = jump_model
+        if "timestamp" in pending_jump:
+            st.session_state["tv5_jump_timestamp"] = int(pending_jump["timestamp"])
+        st.session_state["tv5_jump_banner"] = str(pending_jump.get("banner", ""))
+        st.session_state["tmc_is_playing"] = False
+
+    if st.session_state.get("tv5_selected_scenario") not in scenarios:
+        st.session_state["tv5_selected_scenario"] = scenarios[default_scn_idx]
+    if st.session_state.get("tv5_selected_model") not in available_models:
+        st.session_state["tv5_selected_model"] = available_models[default_model_idx]
+
     selected_scenario = st.sidebar.selectbox(
         "Kịch bản cao tốc",
         options=scenarios,
-        index=default_scn_idx,
+        key="tv5_selected_scenario",
     )
 
-    available_models = [m for m in MODEL_ORDER if m in predictions]
-    default_model_idx = available_models.index("cal_8") if "cal_8" in available_models else 0
     selected_model = st.sidebar.selectbox(
         "Thuật toán AID hiển thị",
         options=available_models,
-        index=default_model_idx,
         format_func=lambda m: MODEL_LABELS.get(m, m),
+        key="tv5_selected_model",
     )
 
     st.sidebar.divider()
@@ -201,6 +306,18 @@ def main() -> None:
                 )
         else:
             st.caption("Chạy `python scripts/run_full_evaluation.py --strict-all-models` để tạo manifest.")
+
+    presentation_mode = st.sidebar.toggle(
+        "🖥️ Chế độ Trình chiếu (Presentation Mode)",
+        value=False,
+        key="tv5_presentation_mode",
+    )
+    if presentation_mode:
+        st.markdown(PRESENTATION_CSS, unsafe_allow_html=True)
+
+    with st.sidebar.expander("🛠️ Công cụ Tech Lead (CSV & Run Diff)", expanded=False):
+        _render_tech_lead_tools(output_dir)
+
     st.sidebar.caption(f"Thư mục: `{processed_dir.name}/` & `{output_dir.name}/`")
 
     scn_sensor = sensor_df[sensor_df["scenario_id"].astype(str) == selected_scenario]
@@ -240,7 +357,11 @@ def main() -> None:
         render_vsl_tab(vsl_df=vsl_df)
 
     with tab4:
-        render_sim2real_tab(processed_dir=processed_dir, output_dir=output_dir)
+        render_sim2real_tab(
+            processed_dir=processed_dir,
+            output_dir=output_dir,
+            sensor_df=sensor_df,
+        )
 
 
 if __name__ == "__main__":

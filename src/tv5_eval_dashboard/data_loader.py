@@ -19,6 +19,15 @@ from src.tv2_sensor_pipeline.video_virtual_loop import (
 from src.tv3_california.algorithms import California8Detector
 from src.tv4_ml_vsl.vsl_controller import RuleBasedVSLController
 from src.tv5_eval_dashboard.alarm_console import build_alarm_event_log
+from src.tv5_eval_dashboard.calibration import (
+    compute_calibration_metrics,
+    optimize_decision_threshold,
+)
+from src.tv5_eval_dashboard.drift import compute_traffic_distribution_shift
+from src.tv5_eval_dashboard.error_analysis import (
+    extract_failure_cases,
+    summarize_failure_taxonomy,
+)
 from src.tv5_eval_dashboard.manifest import (
     MANIFEST_FILENAME,
     SOURCE_METADATA_FILENAME,
@@ -26,6 +35,7 @@ from src.tv5_eval_dashboard.manifest import (
 )
 from src.tv5_eval_dashboard.metrics import (
     compute_aid_bootstrap_ci,
+    compute_fundamental_diagram_stats,
     compute_pairwise_mcnemar_matrix,
     compute_segmented_aid_metrics,
 )
@@ -637,3 +647,71 @@ def clear_data_loader_caches() -> None:
     """Clear Streamlit dataset and Data Health caches after live demo bootstrap."""
     _load_datasets_cached.clear()
     _compute_data_health_cached.clear()
+
+
+@st.cache_data(max_entries=16, show_spinner=False)
+def get_cached_fundamental_diagram(sensor_df: pd.DataFrame) -> dict[str, Any]:
+    """Cache highway Fundamental Diagram statistics for a sensor dataset."""
+    return compute_fundamental_diagram_stats(sensor_df)
+
+
+@st.cache_data(max_entries=16, show_spinner=False)
+def get_cached_calibration_bundle(
+    gt_df: pd.DataFrame,
+    predictions: dict[str, pd.DataFrame],
+    n_bins: int = 10,
+) -> dict[str, dict[str, Any]]:
+    """Cache calibration diagnostics (ECE, MCE, Brier, bins) across all models."""
+    results: dict[str, dict[str, Any]] = {}
+    for model_name in MODEL_ORDER:
+        if model_name not in predictions:
+            continue
+        try:
+            results[model_name] = compute_calibration_metrics(
+                gt_df, predictions[model_name], n_bins=n_bins, require_unit_interval=False
+            )
+        except ValueError:
+            continue
+    return results
+
+
+@st.cache_data(max_entries=16, show_spinner=False)
+def get_cached_threshold_optimization(
+    gt_df: pd.DataFrame,
+    pred_df: pd.DataFrame,
+    objective: str = "f1",
+) -> dict[str, Any]:
+    """Cache post-hoc probability threshold scan for one model and objective."""
+    return optimize_decision_threshold(gt_df, pred_df, objective=objective, grid_size=41)
+
+
+@st.cache_data(max_entries=16, show_spinner=False)
+def get_cached_traffic_shift(
+    ref_sensor_df: pd.DataFrame,
+    target_sensor_df: pd.DataFrame,
+    include_pair_features: bool = True,
+) -> pd.DataFrame:
+    """Cache PSI/KS traffic distribution shift comparison between two sensor frames."""
+    return compute_traffic_distribution_shift(
+        ref_sensor_df,
+        target_sensor_df,
+        include_pair_features=include_pair_features,
+    )
+
+
+@st.cache_data(max_entries=32, show_spinner=False)
+def get_cached_failure_analysis(
+    sensor_df: pd.DataFrame,
+    gt_df: pd.DataFrame,
+    pred_df: pd.DataFrame,
+    late_mttd_threshold_s: float = 60.0,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Cache failure case extraction and ITS root-cause taxonomy summary."""
+    cases = extract_failure_cases(
+        sensor_df,
+        gt_df,
+        pred_df,
+        late_mttd_threshold_s=late_mttd_threshold_s,
+    )
+    taxonomy = summarize_failure_taxonomy(cases)
+    return cases, taxonomy

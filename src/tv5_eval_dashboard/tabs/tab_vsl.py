@@ -1,4 +1,4 @@
-"""Tab 3: Variable Speed Limit (VSL) effectiveness KPIs and station impact plots."""
+"""Tab 3: Variable Speed Limit (VSL) effectiveness KPIs, scenario filter & directional safety."""
 
 from __future__ import annotations
 
@@ -20,10 +20,47 @@ from src.tv5_eval_dashboard.theme import (
 )
 
 
+def _filter_vsl_dataframe(vsl_df: pd.DataFrame, scope: str) -> pd.DataFrame:
+    if scope == "ALL":
+        return vsl_df
+    scn_col = vsl_df["scenario_id"].astype(str)
+    if scope == "VN_STANDARD":
+        return vsl_df[scn_col.str.lower().str.contains("vn_standard", na=False)]
+    if scope == "VN_BAD":
+        return vsl_df[scn_col.str.lower().str.contains("vn_bad", na=False)]
+    return vsl_df[scn_col == scope]
+
+
 def render_vsl_tab(*, vsl_df: pd.DataFrame) -> None:
-    """Render Tab 3 VSL control effectiveness KPIs (strictly 3 metrics)."""
+    """Render Tab 3 VSL control effectiveness KPIs and 3-way directional safety checks."""
     st.subheader("Đánh giá hiệu quả điều tiết tốc độ biến thiên VSL (Có VSL vs Không VSL)")
-    vsl_kpi = compute_vsl_kpi_summary(vsl_df)
+
+    scenarios = sorted(vsl_df["scenario_id"].astype(str).unique().tolist())
+    filter_options = ["ALL", "VN_STANDARD", "VN_BAD", *scenarios]
+    option_labels = {
+        "ALL": "Tất cả kịch bản",
+        "VN_STANDARD": "Nhóm hành vi chuẩn (vn_standard)",
+        "VN_BAD": "Nhóm hành vi kém (vn_bad)",
+    }
+    selected_scope = st.selectbox(
+        "Lọc kịch bản / hành vi lái VSL",
+        options=filter_options,
+        index=0,
+        format_func=lambda k: option_labels.get(k, k),
+        key="tab3_vsl_scope_filter",
+    )
+    filtered_vsl = _filter_vsl_dataframe(vsl_df, selected_scope)
+    present_groups = (
+        set(filtered_vsl["vsl_enabled"].astype(int).unique().tolist()) if not filtered_vsl.empty else set()
+    )
+    if present_groups != {0, 1}:
+        st.warning(
+            "Bộ lọc hiện tại chưa có đủ cả 2 nhóm `vsl_enabled=0` và `vsl_enabled=1`. "
+            "Đang hiển thị toàn bộ dữ liệu."
+        )
+        filtered_vsl = vsl_df
+
+    vsl_kpi = compute_vsl_kpi_summary(filtered_vsl)
 
     k1, k2, k3 = st.columns(3)
     with k1:
@@ -48,35 +85,35 @@ def render_vsl_tab(*, vsl_df: pd.DataFrame) -> None:
             delta_color="inverse",
         )
 
-    vsl_fig = build_vsl_delay_figure(vsl_df, theme="dark")
+    vsl_fig = build_vsl_delay_figure(filtered_vsl, theme="dark")
     st.plotly_chart(vsl_fig, width="stretch")
 
     col_q, col_b = st.columns(2)
     with col_q:
         st.plotly_chart(
-            build_vsl_station_impact_figure(vsl_df, theme="dark", panel="queue"),
+            build_vsl_station_impact_figure(filtered_vsl, theme="dark", panel="queue"),
             width="stretch",
         )
     with col_b:
         st.plotly_chart(
-            build_vsl_station_impact_figure(vsl_df, theme="dark", panel="braking"),
+            build_vsl_station_impact_figure(filtered_vsl, theme="dark", panel="braking"),
             width="stretch",
         )
 
-    # ---- 2D-VSL: Safety Compliance (<=20 km/h) & Speed Smoothness ----
+    # ---- Directional Safety Compliance (Temporal / Upstream Decel / Downstream Release) ----
     st.subheader("Kiểm định an toàn chuyển bậc gantry (≤ 20 km/h) & độ mượt dòng xe VSL")
-    vsl_safety = compute_vsl_safety_metrics(vsl_df)
+    vsl_safety = compute_vsl_safety_metrics(filtered_vsl)
     st.markdown(render_vsl_safety_cards_html(vsl_safety), unsafe_allow_html=True)
 
     col_d, col_g = st.columns(2)
     with col_d:
         st.plotly_chart(
-            build_vsl_safety_smoothness_figure(vsl_df, theme="dark", panel="dispersion"),
+            build_vsl_safety_smoothness_figure(filtered_vsl, theme="dark", panel="dispersion"),
             width="stretch",
         )
     with col_g:
         st.plotly_chart(
-            build_vsl_safety_smoothness_figure(vsl_df, theme="dark", panel="gradient"),
+            build_vsl_safety_smoothness_figure(filtered_vsl, theme="dark", panel="gradient"),
             width="stretch",
         )
 

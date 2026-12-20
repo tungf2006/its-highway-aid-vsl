@@ -9,6 +9,7 @@ from src.common.config import STATION_PAIRS
 from src.tv5_eval_dashboard.alarm_console import build_parallel_model_comparison_timeline
 from src.tv5_eval_dashboard.charts import (
     build_corridor_profile_figure,
+    build_fundamental_diagram_figure,
     build_parallel_model_timeline_figure,
     build_space_time_heatmap_figure,
     summarize_scenario_detections,
@@ -16,12 +17,14 @@ from src.tv5_eval_dashboard.charts import (
 from src.tv5_eval_dashboard.data_loader import (
     compute_gantry_speeds_at_timestamp,
     get_cached_alarm_event_log,
+    get_cached_fundamental_diagram,
     get_cached_gantry_timeline,
 )
 from src.tv5_eval_dashboard.theme import (
     MODEL_LABELS,
     MODEL_ORDER,
     render_alarm_console_html,
+    render_fd_summary_html,
     render_gantry_html,
     render_mttd_summary_html,
     render_parallel_compare_cards_html,
@@ -430,6 +433,12 @@ def _render_corridor_live_body(
         key="dl_tmc_alarm_log",
     )
 
+    # ---- Phase 4B: Highway Fundamental Diagram (q-o & v-q) ----
+    st.subheader("Biểu Đồ Cơ Bản Dòng Xe (Fundamental Diagram: q–o & v–q)")
+    fd_stats = get_cached_fundamental_diagram(scn_sensor)
+    st.markdown(render_fd_summary_html(fd_stats), unsafe_allow_html=True)
+    st.plotly_chart(build_fundamental_diagram_figure(scn_sensor, fd_stats, theme="dark"), width="stretch")
+
 
 @st.fragment
 def _replay_fragment_paused(**kwargs) -> None:
@@ -473,6 +482,24 @@ def render_corridor_tab(
         st.session_state["replay_ts_slider"] = default_ts
         st.session_state["tmc_is_playing"] = False
         st.session_state["tmc_skip_next_advance"] = False
+
+    jump_ts = st.session_state.pop("tv5_jump_timestamp", None)
+    if jump_ts is not None:
+        snapped = min(timestamps, key=lambda t: abs(t - int(jump_ts)))
+        st.session_state["tmc_current_ts"] = snapped
+        st.session_state["replay_ts_slider"] = snapped
+        st.session_state["tmc_is_playing"] = False
+        st.session_state["tmc_skip_next_advance"] = True
+
+    jump_banner = str(st.session_state.get("tv5_jump_banner", "")).strip()
+    if jump_banner:
+        b_col, c_col = st.columns([5.0, 1.0])
+        with b_col:
+            st.info(f"🔎 Đang xem lại ca lỗi từ Tab 2: {jump_banner}")
+        with c_col:
+            if st.button("Đóng", key="clear_jump_banner_btn"):
+                st.session_state.pop("tv5_jump_banner", None)
+                st.rerun()
 
     st.session_state.setdefault("tmc_is_playing", False)
     st.session_state.setdefault("tmc_skip_next_advance", False)

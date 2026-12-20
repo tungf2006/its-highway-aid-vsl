@@ -11,16 +11,22 @@ from src.tv5_eval_dashboard.charts import (
     build_feature_importance_figure,
     build_mttd_distribution_figure,
     build_pr_figure,
+    build_reliability_diagram_figure,
     build_roc_figure,
     build_segmented_bar_figure,
+    build_traffic_shift_figure,
 )
 from src.tv5_eval_dashboard.data_loader import (
     get_cached_bootstrap_summary,
+    get_cached_calibration_bundle,
     get_cached_california_what_if,
+    get_cached_failure_analysis,
     get_cached_feature_importance,
     get_cached_mcnemar_matrix,
     get_cached_ml_threshold_what_if,
     get_cached_segmented_dataframe,
+    get_cached_threshold_optimization,
+    get_cached_traffic_shift,
 )
 from src.tv5_eval_dashboard.metrics import (
     compute_aid_metrics,
@@ -414,3 +420,117 @@ def render_benchmark_tab(
             mime="text/csv",
             key="dl_mcnemar_pairwise",
         )
+
+    # ---- Phase 4B: Deep ITS Diagnostics (Expanders keep top-level tab count strictly == 4) ----
+    st.subheader("Chẩn đoán nâng cao (Hiệu chỉnh, Dịch chuyển dòng xe & Phân tích lỗi)")
+
+    with st.expander("📐 Hiệu chỉnh xác suất & Reliability Curve (ECE / MCE / Brier)", expanded=False):
+        cal_bundle = get_cached_calibration_bundle(gt_df, predictions, n_bins=10)
+        if cal_bundle:
+            cal_rows = [
+                {
+                    "Thuật toán": MODEL_LABELS.get(m, m),
+                    "model_name": m,
+                    "ECE": round(float(res["ece"]), 4),
+                    "MCE": round(float(res["mce"]), 4),
+                    "Brier": round(float(res["brier_score"]), 4),
+                    "Độ tin cậy TB": round(float(res["mean_confidence"]), 4),
+                    "Tỷ lệ sự cố thật": round(float(res["positive_rate"]), 4),
+                }
+                for m, res in cal_bundle.items()
+            ]
+            st.dataframe(pd.DataFrame(cal_rows), width="stretch", hide_index=True)
+            st.plotly_chart(build_reliability_diagram_figure(cal_bundle, theme="dark"), width="stretch")
+
+            if selected_model in predictions:
+                opt_obj = st.selectbox(
+                    f"Tối ưu ngưỡng xác suất hậu kỳ cho {MODEL_LABELS.get(selected_model, selected_model)}",
+                    options=["f1", "youden", "pi"],
+                    format_func=lambda k: {
+                        "f1": "F1-Score (tối đa)",
+                        "youden": "Youden's J (tối đa)",
+                        "pi": "Performance Index PI (tối thiểu)",
+                    }[k],
+                    key="tab2_cal_objective",
+                )
+                try:
+                    opt_res = get_cached_threshold_optimization(
+                        gt_df, predictions[selected_model], objective=opt_obj
+                    )
+                    st.info(
+                        f"Ngưỡng tối ưu (`{opt_obj}`): **`{opt_res['best_threshold']:.2f}`** "
+                        f"(giá trị mục tiêu = **`{opt_res['best_objective_value']:.4f}`**, "
+                        f"so với ngưỡng 0.50 = `{opt_res['default_050']['objective_value']:.4f}`)."
+                    )
+                except ValueError as exc:
+                    st.caption(f"Không thể tối ưu ngưỡng cho mô hình hiện tại: {exc}")
+        else:
+            st.caption("Chưa có điểm số hợp lệ để tính hiệu chỉnh xác suất.")
+
+    with st.expander(
+        "🌊 Dịch chuyển phân bố dòng xe Việt Nam (vn_standard vs vn_bad — PSI / KS)",
+        expanded=False,
+    ):
+        scn_col = sensor_df["scenario_id"].astype(str).str.lower()
+        std_df = sensor_df[scn_col.str.contains("vn_standard", na=False)]
+        bad_df = sensor_df[scn_col.str.contains("vn_bad", na=False)]
+        if std_df.empty or bad_df.empty:
+            st.caption("Cần có đồng thời kịch bản `vn_standard` và `vn_bad` để phân tích PSI / KS-test.")
+        else:
+            vn_shift_df = get_cached_traffic_shift(std_df, bad_df, include_pair_features=True)
+            st.plotly_chart(
+                build_traffic_shift_figure(
+                    vn_shift_df,
+                    title="Dịch chuyển phân bố dòng xe Việt Nam: vn_standard → vn_bad (PSI)",
+                    theme="dark",
+                ),
+                width="stretch",
+            )
+            st.dataframe(vn_shift_df, width="stretch", hide_index=True)
+
+    with st.expander("🔎 Phân tích nguyên nhân lỗi (Failure Case Inspector)", expanded=False):
+        if selected_model in predictions:
+            late_thr = st.slider(
+                "Ngưỡng coi là phát hiện trễ (giây)",
+                min_value=30,
+                max_value=180,
+                value=60,
+                step=30,
+                key="tab2_late_thr_s",
+            )
+            cases_df, tax_df = get_cached_failure_analysis(
+                sensor_df, gt_df, predictions[selected_model], late_mttd_threshold_s=float(late_thr)
+            )
+            if cases_df.empty:
+                st.success(
+                    f"Không ghi nhận ca lỗi nào (FP / bỏ sót / trễ > {late_thr}s) cho "
+                    f"**{MODEL_LABELS.get(selected_model, selected_model)}**."
+                )
+            else:
+                st.markdown("**Tổng hợp theo nguyên nhân ITS:**")
+                st.dataframe(tax_df, width="stretch", hide_index=True)
+                st.markdown("**Chi tiết từng ca lỗi:**")
+                case_options = list(range(len(cases_df)))
+                chosen_idx = st.selectbox(
+                    "Chọn ca lỗi để xem lại trên Bản đồ tuyến Tab 1",
+                    options=case_options,
+                    format_func=lambda i: (
+                        f"{cases_df.iloc[i]['error_type']} | {cases_df.iloc[i]['scenario_id']} | "
+                        f"t={int(cases_df.iloc[i]['timestamp'])}s | {cases_df.iloc[i]['pair_id']} | "
+                        f"{cases_df.iloc[i]['root_cause']}"
+                    ),
+                    key="tab2_failure_case_idx",
+                )
+                chosen = cases_df.iloc[int(chosen_idx)]
+                if st.button("🔍 Xem ca lỗi này trên Tab 1", key="tab2_jump_to_tab1_btn"):
+                    st.session_state["tv5_pending_jump"] = {
+                        "scenario_id": str(chosen["scenario_id"]),
+                        "model_name": str(selected_model),
+                        "timestamp": int(chosen["timestamp"]),
+                        "banner": (
+                            f"{chosen['error_type']} ({chosen['root_cause']}) tại "
+                            f"{chosen['scenario_id']} • {chosen['pair_id']} • t={int(chosen['timestamp'])}s"
+                        ),
+                    }
+                    st.rerun()
+                st.dataframe(cases_df, width="stretch", hide_index=True)

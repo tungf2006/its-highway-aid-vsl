@@ -757,10 +757,12 @@ def compute_vsl_safety_metrics(
         with_vsl, station_idx_map, max_spatial_jump_kmh
     )
 
-    # Spatial gantry step compliance on vsl_enabled == 1
+    # Spatial gantry step compliance on vsl_enabled == 1 (bidirectional + directional split)
     with_vsl["_sidx"] = with_vsl["station_id"].astype(str).map(station_idx_map)
     spatial_ordered = with_vsl.sort_values(["scenario_id", "timestamp", "_sidx"], kind="mergesort")
     spatial_jumps: list[np.ndarray] = []
+    upstream_decel_jumps: list[np.ndarray] = []
+    downstream_release_jumps: list[np.ndarray] = []
     for _key, grp in spatial_ordered.groupby(["scenario_id", "timestamp"], sort=False):
         sidx = grp["_sidx"].to_numpy(dtype=int)
         posted = grp["posted_speed_kmh"].to_numpy(dtype=float)
@@ -768,19 +770,36 @@ def compute_vsl_safety_metrics(
             continue
         consec = np.diff(sidx) == 1
         if np.any(consec):
-            spatial_jumps.append(np.abs(np.diff(posted))[consec])
+            signed_jumps = np.diff(posted)[consec]
+            spatial_jumps.append(np.abs(signed_jumps))
+            upstream_decel_jumps.append(np.maximum(0.0, -signed_jumps))
+            downstream_release_jumps.append(np.maximum(0.0, signed_jumps))
 
     if spatial_jumps:
         all_sp_jumps = np.concatenate(spatial_jumps)
+        all_decel_jumps = np.concatenate(upstream_decel_jumps)
+        all_release_jumps = np.concatenate(downstream_release_jumps)
         total_sp_pairs = int(all_sp_jumps.size)
         sp_violations = int(np.sum(all_sp_jumps > max_spatial_jump_kmh + 1e-6))
         sp_compliance = float(((total_sp_pairs - sp_violations) / total_sp_pairs) * 100.0)
         max_sp_jump = float(np.max(all_sp_jumps))
+        decel_violations = int(np.sum(all_decel_jumps > max_spatial_jump_kmh + 1e-6))
+        decel_compliance = float(((total_sp_pairs - decel_violations) / total_sp_pairs) * 100.0)
+        max_decel_jump = float(np.max(all_decel_jumps))
+        release_violations = int(np.sum(all_release_jumps > max_spatial_jump_kmh + 1e-6))
+        release_compliance = float(((total_sp_pairs - release_violations) / total_sp_pairs) * 100.0)
+        max_release_jump = float(np.max(all_release_jumps))
     else:
         total_sp_pairs = 0
         sp_violations = 0
         sp_compliance = 100.0
         max_sp_jump = 0.0
+        decel_violations = 0
+        decel_compliance = 100.0
+        max_decel_jump = 0.0
+        release_violations = 0
+        release_compliance = 100.0
+        max_release_jump = 0.0
 
     # Temporal gantry step compliance on vsl_enabled == 1
     temporal_ordered = with_vsl.sort_values(["scenario_id", "station_id", "timestamp"], kind="mergesort")
@@ -818,8 +837,70 @@ def compute_vsl_safety_metrics(
         "spatial_step_violations": sp_violations,
         "spatial_compliance_pct": sp_compliance,
         "max_spatial_gantry_jump_kmh": max_sp_jump,
+        "upstream_decel_violations": decel_violations,
+        "upstream_decel_compliance_pct": decel_compliance,
+        "max_upstream_decel_jump_kmh": max_decel_jump,
+        "downstream_release_violations": release_violations,
+        "downstream_release_compliance_pct": release_compliance,
+        "max_downstream_release_jump_kmh": max_release_jump,
         "total_temporal_steps": total_tp_steps,
         "temporal_step_violations": tp_violations,
         "temporal_compliance_pct": tp_compliance,
         "max_temporal_gantry_jump_kmh": max_tp_jump,
+    }
+
+
+def compute_fundamental_diagram_stats(
+    sensor_df: pd.DataFrame,
+    *,
+    critical_occupancy_pct: float = 20.0,
+    free_flow_speed_kmh: float = 85.0,
+) -> dict[str, Any]:
+    """Summarize highway fundamental diagram regimes (free_flow, transition, congested)."""
+    validate_sensor_data(sensor_df)
+
+    total = int(len(sensor_df))
+    occ = sensor_df["occupancy_pct"].to_numpy(dtype=float)
+    spd = sensor_df["speed_kmh"].to_numpy(dtype=float)
+    flow = sensor_df["flow_vph"].to_numpy(dtype=float)
+
+    peak_idx = int(np.argmax(flow))
+    capacity_flow = float(flow[peak_idx])
+    critical_occ_at_cap = float(occ[peak_idx])
+    speed_at_cap = float(spd[peak_idx])
+
+    free_flow_mask = (occ < critical_occupancy_pct * 0.6) & (spd >= free_flow_speed_kmh)
+    congested_mask = occ >= critical_occupancy_pct
+    transition_mask = ~(free_flow_mask | congested_mask)
+
+    ff_count = int(np.sum(free_flow_mask))
+    tr_count = int(np.sum(transition_mask))
+    cg_count = int(np.sum(congested_mask))
+
+    ff_mean_spd = float(np.mean(spd[free_flow_mask])) if ff_count > 0 else 0.0
+    cg_mean_spd = float(np.mean(spd[congested_mask])) if cg_count > 0 else 0.0
+
+    if total >= 2 and float(np.std(spd)) > 1e-12 and float(np.std(occ)) > 1e-12:
+        corr = float(np.corrcoef(spd, occ)[0, 1])
+    else:
+        corr = 0.0
+
+    return {
+        "total_observations": total,
+        "capacity_flow_vph": capacity_flow,
+        "critical_occupancy_at_capacity_pct": critical_occ_at_cap,
+        "speed_at_capacity_kmh": speed_at_cap,
+        "free_flow_mean_speed_kmh": ff_mean_spd,
+        "congested_mean_speed_kmh": cg_mean_spd,
+        "speed_occupancy_corr": corr,
+        "regime_counts": {
+            "free_flow": ff_count,
+            "transition": tr_count,
+            "congested": cg_count,
+        },
+        "regime_shares_pct": {
+            "free_flow": (ff_count / total) * 100.0 if total > 0 else 0.0,
+            "transition": (tr_count / total) * 100.0 if total > 0 else 0.0,
+            "congested": (cg_count / total) * 100.0 if total > 0 else 0.0,
+        },
     }

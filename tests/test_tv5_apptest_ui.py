@@ -125,3 +125,30 @@ def test_apptest_corrupt_csv_with_auto_bootstrap_shows_error_without_overwriting
     assert len(at.tabs) == 0
     assert sensor_path.read_bytes() == corrupt_bytes
     assert not (output_dir / "experiment_manifest.json").exists()
+
+
+def test_apptest_phase4b_presentation_mode_and_vsl_filter(
+    demo_artifacts: tuple[Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Phase 4B preserves strictly 4 tabs while exposing Presentation Mode and Tab 3 VSL filter."""
+    processed_dir, output_dir = demo_artifacts
+    monkeypatch.setenv("ITS_PROCESSED_DIR", str(processed_dir))
+    monkeypatch.setenv("ITS_OUTPUT_DIR", str(output_dir))
+    monkeypatch.delenv("ITS_AUTO_BOOTSTRAP_DEMO", raising=False)
+
+    at = AppTest.from_file(APP_PATH, default_timeout=45)
+    at.run()
+
+    assert not at.exception
+    assert len(at.tabs) == 4
+
+    pres_toggle = at.sidebar.toggle(key="tv5_presentation_mode")
+    pres_toggle.set_value(True).run()
+    assert not at.exception
+    assert len(at.tabs) == 4
+
+    vsl_filter = at.selectbox(key="tab3_vsl_scope_filter")
+    if "VN_BAD" in vsl_filter.options:
+        vsl_filter.select("VN_BAD").run()
+        assert not at.exception

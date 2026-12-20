@@ -1,22 +1,29 @@
-"""Tab 4: Sim-to-Real CCTV virtual loop verification (California #8 vs MLP)."""
+"""Tab 4: Sim-to-Real CCTV virtual loop verification & domain shift diagnostics."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
-from src.tv5_eval_dashboard.charts import build_sim_to_real_timeline_figure
+from src.tv5_eval_dashboard.charts import build_sim_to_real_timeline_figure, build_traffic_shift_figure
 from src.tv5_eval_dashboard.data_loader import (
     build_sim_to_real_detail_table,
     filter_sim_to_real_clip,
+    get_cached_traffic_shift,
     load_sim_to_real_bundle,
 )
-from src.tv5_eval_dashboard.theme import render_advisory_vsl_cards_html
+from src.tv5_eval_dashboard.theme import render_advisory_vsl_cards_html, render_domain_shift_cards_html
 
 
-def render_sim2real_tab(*, processed_dir: Path, output_dir: Path) -> None:
-    """Render Tab 4 Sim-to-Real CCTV clip comparison and video verification panel."""
+def render_sim2real_tab(
+    *,
+    processed_dir: Path,
+    output_dir: Path,
+    sensor_df: pd.DataFrame | None = None,
+) -> None:
+    """Render Tab 4 Sim-to-Real CCTV clip comparison, video verification, and PSI/KS domain shift."""
     st.subheader("Kiểm Chứng Chuyển Giao Từ SUMO Sang Video CCTV Cao Tốc (Sim-to-Real)")
     video_df, pred_v_cal8, pred_v_mlp, adv_vsl_df, is_real_s2r = load_sim_to_real_bundle(
         processed_dir, output_dir
@@ -59,6 +66,26 @@ def render_sim2real_tab(*, processed_dir: Path, output_dir: Path) -> None:
         render_advisory_vsl_cards_html(cal8_min_vsl, mlp_min_vsl, cal8_alarms, mlp_alarms),
         unsafe_allow_html=True,
     )
+
+    if sensor_df is not None and not sensor_df.empty and not video_clip_df.empty:
+        try:
+            s2r_shift_df = get_cached_traffic_shift(sensor_df, video_clip_df, include_pair_features=True)
+            st.markdown(
+                render_domain_shift_cards_html(s2r_shift_df, source_label="SUMO", target_label="CCTV"),
+                unsafe_allow_html=True,
+            )
+            with st.expander("📊 Chi tiết dịch chuyển phân bố Sim-to-Real (PSI / KS-test)", expanded=False):
+                st.plotly_chart(
+                    build_traffic_shift_figure(
+                        s2r_shift_df,
+                        title="Dịch chuyển phân bố SUMO → CCTV (PSI theo đặc trưng)",
+                        theme="dark",
+                    ),
+                    width="stretch",
+                )
+                st.dataframe(s2r_shift_df, width="stretch", hide_index=True)
+        except ValueError as exc:
+            st.caption(f"Chưa thể tính Sim-to-Real Domain Shift: {exc}")
 
     left_col, right_col = st.columns([1.35, 1.0])
     with left_col:
