@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from src.common.config import RAW_DATA_DIR
+from src.common.config import RAW_DATA_DIR, load_config
 from src.tv1_simulation.incident_generator import IncidentEvent, run_sumo_incident_scenario
 from src.tv1_simulation.network_builder import build_sumo_xml_files, compile_sumo_network
 
@@ -90,12 +90,17 @@ def run_batch_scenarios(
     netconvert_binary: str = "netconvert",
     traci_module: Any | None = None,
     handoff_dir: Path | str | None = None,
+    random_seed: int | None = None,
 ) -> list[dict[str, Any]]:
     """Generate SUMO XMLs, compile networks, run TraCI scenarios, and collect handoff outputs."""
     root = Path(output_root)
     root.mkdir(parents=True, exist_ok=True)
     resolved_handoff = Path(handoff_dir) if handoff_dir is not None else root / "handoff"
     resolved_handoff.mkdir(parents=True, exist_ok=True)
+
+    resolved_seed = (
+        int(load_config()["simulation"]["random_seed"]) if random_seed is None else int(random_seed)
+    )
 
     scenario_list = list(scenarios) if scenarios is not None else build_default_scenario_matrix()
     if not scenario_list:
@@ -108,6 +113,7 @@ def run_batch_scenarios(
             output_dir=scenario_dir,
             behavior=spec.behavior,
             demand_level=spec.demand_level,
+            random_seed=resolved_seed,
         )
         net_path = scenario_dir / "highway.net.xml"
         if compile_network:
@@ -128,26 +134,32 @@ def run_batch_scenarios(
             traci_module=traci_module,
             scenario_id=spec.scenario_id,
             output_prefix=prefix,
+            behavior=spec.behavior,
+            demand_level=spec.demand_level,
+            random_seed=resolved_seed,
         )
 
         e1_xml_path = scenario_dir / f"{prefix}e1_output.xml"
+        if not e1_xml_path.is_file():
+            raise FileNotFoundError(
+                f"Expected SUMO E1 XML output was not generated for '{spec.scenario_id}': {e1_xml_path}"
+            )
         handoff_meta = resolved_handoff / meta_path.name
+        handoff_xml = resolved_handoff / e1_xml_path.name
         shutil.copy2(meta_path, handoff_meta)
-        handoff_xml: Path | None = None
-        if e1_xml_path.is_file():
-            handoff_xml = resolved_handoff / e1_xml_path.name
-            shutil.copy2(e1_xml_path, handoff_xml)
+        shutil.copy2(e1_xml_path, handoff_xml)
 
         summary.append(
             {
                 "scenario_id": spec.scenario_id,
                 "behavior": spec.behavior,
                 "demand_level": spec.demand_level,
+                "random_seed": resolved_seed,
                 "incident_type": spec.event.incident_type if spec.event is not None else "none",
                 "net_path": str(net_path) if compile_network else None,
-                "e1_xml_path": str(e1_xml_path) if e1_xml_path.is_file() else None,
+                "e1_xml_path": str(e1_xml_path),
                 "metadata_path": str(meta_path),
-                "handoff_e1_xml_path": str(handoff_xml) if handoff_xml is not None else None,
+                "handoff_e1_xml_path": str(handoff_xml),
                 "handoff_metadata_path": str(handoff_meta),
             }
         )
@@ -182,6 +194,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional list of scenario_id values to run instead of the full matrix.",
     )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Optional random seed overriding configs/highway_config.yaml.",
+    )
     args = parser.parse_args(argv)
 
     matrix = build_default_scenario_matrix()
@@ -196,6 +214,7 @@ def main(argv: list[str] | None = None) -> int:
         scenarios=matrix,
         use_gui=args.gui,
         compile_network=not args.no_compile,
+        random_seed=args.seed,
     )
     print(f"Completed {len(records)} SUMO scenario(s) in {args.output_dir}")
     return 0
