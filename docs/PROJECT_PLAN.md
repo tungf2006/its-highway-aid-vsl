@@ -25,11 +25,11 @@ Mỗi thành viên sở hữu **1 nhánh Git + 1 thư mục code + phần báo c
 
 | Vai trò | Phụ trách | Nhánh Git | Thư mục sở hữu | Công việc thật cần thực hiện & Đầu ra bắt buộc (DoD) |
 | :---: | :--- | :--- | :--- | :--- |
-| **TV 1** | *(Chốt tên)* | `feat/tv1-sumo-sim` | `src/tv1_simulation/` | Cài Eclipse SUMO, biên dịch mạng 12 đoạn (`highway.net.xml`), tinh chỉnh hành vi VN chuẩn vs. kém, chạy đủ **12 kịch bản thật** (2 hành vi × 3 mức lưu lượng × 2 loại sự cố: 1 làn / 2 làn) và xuất E1 XML + JSON metadata. |
-| **TV 2** | *(Chốt tên)* | `feat/tv2-sensor-pipeline` | `src/tv2_sensor_pipeline/` | Xử lý toàn bộ E1 XML thật của TV 1 → xuất `sensor_data.csv` & `ground_truth.csv` (kèm nhãn sóng nén `wave_events`); thử nghiệm **3 mức nhiễu cảm biến** & trích xuất **Virtual Loop CSV** từ 2–3 clip CCTV thật. |
-| **TV 3** | *(Chốt tên)* | `feat/tv3-california-aid` | `src/tv3_california/` | Kiểm chứng California Gốc, #7, #8 trên dữ liệu SUMO thật; chạy **Grid Search** tối ưu ngưỡng `(T1, T2, T3, T4, T5)` theo mức lưu lượng/nhiễu; xuất `cal8_params.json` kiểm chứng **Sim-to-Real**. |
-| **TV 4** | *(Chốt tên)* | `feat/tv4-ml-vsl` | `src/tv4_ml_vsl/` | Tối ưu **RF & MLP** (tách Train/Test theo `scenario_id`, xử lý lệch lớp, phân tích **Feature Importance** `emergency_lane_flow_vph` VN), xuất `mlp_model.joblib`; ghép **Closed-loop TraCI VSL** thật vào SUMO → xuất `vsl_comparison.csv`. |
-| **TV 5** | **Phan Thanh Tùng** (`066206004656`) *(Leader)* | `feat/tv5-eval-dashboard` | `src/tv5_eval_dashboard/` | Tổng hợp đánh giá `DR, FAR, MTTD, PI, ROC/AUC` + **Confusion Matrix** + so sánh `vn_standard` vs. `vn_bad`; hoàn thiện **Streamlit TMC Dashboard 4 tab** (Bản đồ 5 km, Benchmark, VSL, Sim-to-Real CCTV & Replay). |
+| **TV 1** | **Lê Như Hoàng** (`066206005759` · `@HoangLN714`) | `feat/tv1-sumo-sim` | `src/tv1_simulation/` | Cài Eclipse SUMO, biên dịch mạng 12 đoạn (`highway.net.xml`), tinh chỉnh hành vi VN chuẩn vs. kém, chạy đủ **12 kịch bản thật** (2 hành vi × 3 mức lưu lượng × 2 loại sự cố: 1 làn / 2 làn) và xuất E1 XML + JSON metadata. |
+| **TV 2** | **Trần Quốc Phong** (`075206006144` · `@tranquocphong113`) | `feat/tv2-sensor-pipeline` | `src/tv2_sensor_pipeline/` | Xử lý toàn bộ E1 XML thật của TV 1 → xuất `sensor_data.csv` & `ground_truth.csv` (kèm nhãn sóng nén `wave_events`); thử nghiệm **3 mức nhiễu cảm biến** & trích xuất **Virtual Loop CSV** từ 2–3 clip CCTV thật. |
+| **TV 3** | **Dương Nguyễn Trung Kiên** (`079206002256` · `@trungkien09072006`) | `feat/tv3-california-aid` | `src/tv3_california/` | Kiểm chứng California Gốc, #7, #8 trên dữ liệu SUMO thật; chạy **Grid Search** tối ưu ngưỡng `(T1, T2, T3, T4, T5)` theo mức lưu lượng/nhiễu; xuất `cal8_params.json` kiểm chứng **Sim-to-Real**. |
+| **TV 4** | **Phạm Minh Sơn** (`064206003269` · `@minhson152`) | `feat/tv4-ml-vsl` | `src/tv4_ml_vsl/` | Tối ưu **RF & MLP** (tách Train/Test theo `scenario_id`, xử lý lệch lớp, phân tích **Feature Importance** `emergency_lane_flow_vph` VN), xuất `mlp_model.joblib`; ghép **Closed-loop TraCI VSL** thật vào SUMO → xuất `vsl_comparison.csv`. |
+| **TV 5** | **Phan Thanh Tùng** (`066206004656` · `@tungf2006`) *(Leader)* | `feat/tv5-eval-dashboard` | `src/tv5_eval_dashboard/` | Tổng hợp đánh giá `DR, FAR, MTTD, PI, ROC/AUC` + **Confusion Matrix** + so sánh `vn_standard` vs. `vn_bad`; hoàn thiện **Streamlit TMC Dashboard 4 tab** (Bản đồ 5 km, Benchmark, VSL, Sim-to-Real CCTV & Replay). |
 
 > **Vai trò Tech Lead — Phan Thanh Tùng (`066206004656`):** Giữ chuẩn `src/common/` & `configs/highway_config.yaml`, review mọi Pull Request vào `dev`/`main`, kiểm soát tiến độ 4 mốc kiểm soát (Gate 1–4) và trực tiếp phụ trách **TV 5 (Evaluation & TMC Dashboard)**.
 
@@ -68,6 +68,6 @@ Mỗi thành viên sở hữu **1 nhánh Git + 1 thư mục code + phần báo c
 ## 6. Mời 4 Thành Viên Xem & Đánh Giá Kế Hoạch
 
 Các bạn đọc kế hoạch trên và **phản hồi trực tiếp trên GitHub Issue** theo 3 nội dung:
-- [ ] **Đăng ký / xác nhận 1 trong 4 vị trí còn lại** (`TV 1`, `TV 2`, `TV 3`, hoặc `TV 4`) kèm **Họ tên + MSSV** *(TV 5 đã do Leader Phan Thanh Tùng — `066206004656` đảm nhận)*.
+- [x] **Đăng ký / xác nhận đủ 5/5 vị trí** (`TV 1`: Lê Như Hoàng · `066206005759`, `TV 2`: Trần Quốc Phong · `075206006144`, `TV 3`: Dương Nguyễn Trung Kiên · `079206002256`, `TV 4`: Phạm Minh Sơn · `064206003269`, `TV 5`: Phan Thanh Tùng · `066206004656`).
 - [ ] **Góp ý điều chỉnh** (nếu có điểm nào trong phạm vi, khối lượng việc hoặc lịch **10 tuần / 5 Sprint** chưa hợp lý).
 - [ ] **Xác nhận đã cài `.venv` và chạy `pytest -v` thành công (100% passed)** trên máy cá nhân.
