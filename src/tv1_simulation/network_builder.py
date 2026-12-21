@@ -2,13 +2,52 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from src.common.config import RAW_DATA_DIR, STATION_IDS, load_config
 
 SUMO_FILES_DIR: Path = RAW_DATA_DIR / "sumo_files"
+EMERGENCY_SHOULDER_SPEED_KMH: float = 45.0
+
+
+def ensure_sumo_home() -> None:
+    """Populate SUMO_HOME from the eclipse-sumo Python package when unset."""
+    if os.environ.get("SUMO_HOME"):
+        return
+    try:
+        import sumo
+    except ImportError:
+        return
+    sumo_home = getattr(sumo, "SUMO_HOME", None)
+    if sumo_home:
+        os.environ["SUMO_HOME"] = str(sumo_home)
+
+
+def resolve_sumo_binary(binary_name: str) -> str:
+    """Resolve a SUMO executable from PATH, active venv Scripts/bin, or SUMO_HOME/bin."""
+    found = shutil.which(binary_name)
+    if found:
+        return found
+    if binary_name not in {"sumo", "sumo-gui", "netconvert"}:
+        return binary_name
+    candidates: list[Path] = []
+    scripts_dir = Path(sys.executable).resolve().parent
+    candidates.extend([scripts_dir / f"{binary_name}.exe", scripts_dir / binary_name])
+    ensure_sumo_home()
+    sumo_home = os.environ.get("SUMO_HOME")
+    if sumo_home:
+        bin_dir = Path(sumo_home) / "bin"
+        candidates.extend([bin_dir / f"{binary_name}.exe", bin_dir / binary_name])
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return binary_name
+
 
 _STATION_TO_VSL_EDGE: dict[str, str] = {
     station_id: f"seg_{idx:02d}" for idx, station_id in enumerate(STATION_IDS)
@@ -116,7 +155,7 @@ def build_sumo_xml_files(
                 {
                     "index": "0",
                     "allow": "emergency custom1",
-                    "speed": f"{speed_limit_ms:.4f}",
+                    "speed": f"{EMERGENCY_SHOULDER_SPEED_KMH / 3.6:.4f}",
                 },
             )
             start_main = 1
@@ -204,6 +243,10 @@ def build_sumo_xml_files(
                 "decel": "4.5",
                 "sigma": f"{sigma:.2f}",
                 "lcPushy": f"{lc_pushy:.2f}",
+                "lcKeepRight": "0.0",
+                "lcSpeedGain": "5.0",
+                "lcOvertakeRight": "1.0",
+                "lcAssertive": "1.5",
                 "color": "1,0,1",
             },
         )
@@ -274,7 +317,7 @@ def build_sumo_xml_files(
                 "begin": "0",
                 "end": str(duration_s),
                 "vehsPerHour": f"{demand_vph * violator_ratio:.1f}",
-                "departLane": "best",
+                "departLane": "1",
                 "departSpeed": "max",
             },
         )
@@ -315,6 +358,7 @@ def build_sumo_xml_files(
 
     proc_el = ET.SubElement(cfg_root, "processing")
     ET.SubElement(proc_el, "time-to-teleport", {"value": "-1"})
+    ET.SubElement(proc_el, "collision.action", {"value": "warn"})
 
     sumocfg_path = _write_xml(cfg_root, out_dir / "highway.sumocfg")
 
@@ -344,17 +388,21 @@ def compile_sumo_network(
     net_out = Path(output_net_path) if output_net_path is not None else nodes.parent / "highway.net.xml"
     net_out.parent.mkdir(parents=True, exist_ok=True)
 
+    ensure_sumo_home()
+    resolved_netconvert = resolve_sumo_binary(netconvert_binary)
+    same_dir = nodes.resolve().parent == edges.resolve().parent == net_out.resolve().parent
     cmd = [
-        netconvert_binary,
+        resolved_netconvert,
         "--node-files",
-        str(nodes),
+        nodes.name if same_dir else str(nodes),
         "--edge-files",
-        str(edges),
+        edges.name if same_dir else str(edges),
         "-o",
-        str(net_out),
+        net_out.name if same_dir else str(net_out),
     ]
+    run_cwd = str(nodes.resolve().parent) if same_dir else None
     try:
-        subprocess.run(cmd, check=True, capture_output=True, text=True)
+        subprocess.run(cmd, check=True, capture_output=True, text=True, cwd=run_cwd)
     except FileNotFoundError as exc:
         raise RuntimeError(
             f"SUMO '{netconvert_binary}' binary not found. Install Eclipse SUMO and add it to PATH."
