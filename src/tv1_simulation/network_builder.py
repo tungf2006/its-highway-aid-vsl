@@ -72,6 +72,7 @@ def build_sumo_xml_files(
     output_dir: Path | str = SUMO_FILES_DIR,
     behavior: str = "vn_bad",
     demand_level: str = "medium",
+    random_seed: int | None = None,
 ) -> dict[str, Path]:
     """Generate SUMO XML assets for the 12-segment 6 km Vietnam expressway.
 
@@ -110,7 +111,7 @@ def build_sumo_xml_files(
 
     duration_s = int(sim_cfg["duration_s"])
     step_length_s = float(sim_cfg["step_length_s"])
-    random_seed = int(sim_cfg["random_seed"])
+    resolved_seed = int(sim_cfg["random_seed"]) if random_seed is None else int(random_seed)
 
     behavior_cfg = behaviors[behavior]
     demand_vph = float(demand_levels[demand_level])
@@ -354,7 +355,7 @@ def build_sumo_xml_files(
     ET.SubElement(time_el, "step-length", {"value": f"{step_length_s:.1f}"})
 
     rng_el = ET.SubElement(cfg_root, "random_number")
-    ET.SubElement(rng_el, "seed", {"value": str(random_seed)})
+    ET.SubElement(rng_el, "seed", {"value": str(resolved_seed)})
 
     proc_el = ET.SubElement(cfg_root, "processing")
     ET.SubElement(proc_el, "time-to-teleport", {"value": "-1"})

@@ -392,24 +392,55 @@ def test_batch_runner_matrix_and_execution(tmp_path: Path, monkeypatch: pytest.M
         compile_network=False,
         traci_module=fake_traci,
         handoff_dir=handoff_dir,
+        random_seed=77,
     )
 
     assert len(summary) == 2
     assert (out_root / "batch_manifest.json").is_file()
     for row in summary:
         sid = row["scenario_id"]
+        assert row["random_seed"] == 77
         assert (handoff_dir / f"{sid}_e1_output.xml").is_file()
-        assert (handoff_dir / f"{sid}_incident_metadata.json").is_file()
+        meta_file = handoff_dir / f"{sid}_incident_metadata.json"
+        assert meta_file.is_file()
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        assert meta["behavior"] == row["behavior"]
+        assert meta["demand_level"] == row["demand_level"]
+        assert meta["random_seed"] == 77
+
+    with pytest.raises(FileNotFoundError, match="e1_output.xml"):
+        run_batch_scenarios(
+            output_root=tmp_path / "missing_xml",
+            scenarios=subset[:1],
+            compile_network=False,
+            traci_module=_FakeTraCI(),
+            handoff_dir=tmp_path / "missing_handoff",
+        )
 
     with pytest.raises(ValueError, match="at least one"):
         run_batch_scenarios(output_root=tmp_path / "empty", scenarios=[], compile_network=False)
 
-    monkeypatch.setattr(
-        "src.tv1_simulation.batch_runner.run_batch_scenarios",
-        lambda **kwargs: [{"scenario_id": s.scenario_id} for s in kwargs["scenarios"]],
-    )
+    captured_seeds: list[int | None] = []
+
+    def _fake_batch(**kwargs: Any) -> list[dict[str, Any]]:
+        captured_seeds.append(kwargs.get("random_seed"))
+        return [{"scenario_id": s.scenario_id} for s in kwargs["scenarios"]]
+
+    monkeypatch.setattr("src.tv1_simulation.batch_runner.run_batch_scenarios", _fake_batch)
     assert (
-        batch_main(["--output-dir", str(tmp_path / "cli"), "--no-compile", "--only", "vn_bad_high_none"]) == 0
+        batch_main(
+            [
+                "--output-dir",
+                str(tmp_path / "cli"),
+                "--no-compile",
+                "--only",
+                "vn_bad_high_none",
+                "--seed",
+                "99",
+            ]
+        )
+        == 0
     )
+    assert captured_seeds == [99]
     with pytest.raises(ValueError, match="No matching scenarios"):
         batch_main(["--only", "nonexistent_scenario"])
