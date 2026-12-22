@@ -11,7 +11,12 @@ import pytest
 from src.common.config import PAIR_IDS, STATION_POSITIONS_M
 from src.common.schemas import validate_ground_truth, validate_sensor_data
 from src.tv2_sensor_pipeline.ground_truth import build_ground_truth, locate_pair_for_position
-from src.tv2_sensor_pipeline.noise_injector import NOISE_PROFILES, inject_sensor_noise
+from src.tv2_sensor_pipeline.noise_injector import (
+    NOISE_PROFILES,
+    SMOOTH_METHODS,
+    inject_sensor_noise,
+    smooth_sensor_data,
+)
 from src.tv2_sensor_pipeline.parser import parse_e1_xml
 
 
@@ -293,3 +298,183 @@ def test_ground_truth_pair_mapping_and_wave_events() -> None:
     assert actual_wave_keys == expected_wave_keys
     # Incident rows unchanged
     assert (gt_with_wave["is_incident"] == gt_no_wave["is_incident"]).all()
+
+
+def test_smooth_sensor_data_reduces_high_level_spike_noise() -> None:
+    """Proves Median, EMA, and Median+EMA filters suppress high-level spikes and jitter."""
+    rows: list[dict[str, object]] = []
+    for ts in range(30, 30 * 120 + 1, 30):
+        for st_id, base_flow, base_speed, base_occ in (
+            ("S00", 3200.0, 88.0, 18.0),
+            ("S01", 3100.0, 92.0, 16.0),
+            ("S02", 3300.0, 85.0, 20.0),
+            ("S03", 3000.0, 90.0, 17.0),
+            ("S04", 3150.0, 89.0, 19.0),
+        ):
+            rows.append(
+                {
+                    "scenario_id": "vn_bad_high_none",
+                    "timestamp": ts,
+                    "station_id": st_id,
+                    "position_m": STATION_POSITIONS_M[st_id],
+                    "flow_vph": base_flow,
+                    "speed_kmh": base_speed,
+                    "occupancy_pct": base_occ,
+                    "emergency_lane_flow_vph": 40.0,
+                    "is_noisy": 0,
+                }
+            )
+    clean_df = pd.DataFrame(rows)
+    noisy_high = inject_sensor_noise(clean_df, level="high", seed=42)
+
+    raw_occ_err = (noisy_high["occupancy_pct"] - clean_df["occupancy_pct"]).abs()
+    raw_speed_err = (noisy_high["speed_kmh"] - clean_df["speed_kmh"]).abs()
+    raw_occ_mae = float(raw_occ_err.mean())
+    raw_occ_p99 = float(raw_occ_err.quantile(0.99))
+    raw_occ_max = float(raw_occ_err.max())
+    raw_speed_mae = float(raw_speed_err.mean())
+
+    # Sanity check: high noise actually injected significant spikes (> 18% occ error)
+    assert raw_occ_p99 > 18.0
+    assert raw_occ_max > 20.0
+
+    assert set(SMOOTH_METHODS) == {"median", "ema", "median_ema"}
+    for method in SMOOTH_METHODS:
+        filtered = smooth_sensor_data(noisy_high, method=method, window=5, alpha=0.35)
+        validate_sensor_data(filtered)
+        assert list(filtered["timestamp"]) == list(noisy_high["timestamp"])
+        assert list(filtered["station_id"]) == list(noisy_high["station_id"])
+        assert (filtered["is_noisy"] == 1).all()
+
+        filt_occ_err = (filtered["occupancy_pct"] - clean_df["occupancy_pct"]).abs()
+        filt_speed_err = (filtered["speed_kmh"] - clean_df["speed_kmh"]).abs()
+        assert float(filt_occ_err.mean()) < raw_occ_mae * 0.65
+        assert float(filt_occ_err.quantile(0.99)) < raw_occ_p99 * 0.50
+        assert float(filt_occ_err.max()) < raw_occ_max * 0.80
+        assert float(filt_speed_err.mean()) < raw_speed_mae * 0.65
+
+    # Isolated +25% spike must be eliminated completely by causal median(window=3)
+    spike_df = clean_df[clean_df["station_id"] == "S00"].head(10).copy().reset_index(drop=True)
+    spike_df["is_noisy"] = 1
+    spike_df.loc[5, "occupancy_pct"] = 43.0  # +25% isolated spike over 18.0% baseline
+    med_df = smooth_sensor_data(spike_df, method="median", window=3)
+    assert med_df.loc[5, "occupancy_pct"] == pytest.approx(18.0)
+
+
+def test_smooth_sensor_data_isolation_causality_and_validation() -> None:
+    """Verifies per-station isolation, strict causality, immutability, and parameter validation."""
+    rows: list[dict[str, object]] = []
+    for ts in (30, 60, 90, 120, 150, 180):
+        rows.append(
+            {
+                "scenario_id": "sc_a",
+                "timestamp": ts,
+                "station_id": "S00",
+                "position_m": STATION_POSITIONS_M["S00"],
+                "flow_vph": 1000.0,
+                "speed_kmh": 95.0,
+                "occupancy_pct": 10.0,
+                "emergency_lane_flow_vph": 0.0,
+                "is_noisy": 1,
+            }
+        )
+        rows.append(
+            {
+                "scenario_id": "sc_a",
+                "timestamp": ts,
+                "station_id": "S01",
+                "position_m": STATION_POSITIONS_M["S01"],
+                "flow_vph": 5000.0,
+                "speed_kmh": 20.0,
+                "occupancy_pct": 85.0,
+                "emergency_lane_flow_vph": 300.0,
+                "is_noisy": 1,
+            }
+        )
+    df = pd.DataFrame(rows)
+    df_copy = df.copy()
+
+    smoothed = smooth_sensor_data(df, method="median_ema", window=3, alpha=0.4)
+    pd.testing.assert_frame_equal(df, df_copy)  # input not mutated
+
+    # Strict station isolation: constant series per station remain exact constants
+    s00 = smoothed[smoothed["station_id"] == "S00"]
+    s01 = smoothed[smoothed["station_id"] == "S01"]
+    assert np.allclose(s00["occupancy_pct"], 10.0)
+    assert np.allclose(s01["occupancy_pct"], 85.0)
+
+    # Strict causality: perturbing future tick t=180 cannot alter t <= 150
+    df_future = df.copy()
+    df_future.loc[(df_future["station_id"] == "S00") & (df_future["timestamp"] == 180), "occupancy_pct"] = 99.0
+    smoothed_future = smooth_sensor_data(df_future, method="median_ema", window=3, alpha=0.4)
+    past_mask = smoothed["timestamp"] <= 150
+    pd.testing.assert_frame_equal(
+        smoothed.loc[past_mask].reset_index(drop=True),
+        smoothed_future.loc[past_mask].reset_index(drop=True),
+    )
+
+    with pytest.raises(ValueError, match="smooth method"):
+        smooth_sensor_data(df, method="kalman")
+    with pytest.raises(ValueError, match="window"):
+        smooth_sensor_data(df, method="median", window=0)
+    with pytest.raises(ValueError, match="alpha"):
+        smooth_sensor_data(df, method="ema", alpha=0.0)
+    with pytest.raises(ValueError, match="alpha"):
+        smooth_sensor_data(df, method="ema", alpha=1.5)
+
+
+def test_parser_and_ground_truth_edge_cases(tmp_path: Path) -> None:
+    """Covers parser input/clipping guards and ground-truth invalid event validation."""
+    with pytest.raises(FileNotFoundError):
+        parse_e1_xml(tmp_path / "missing.xml", scenario_id="sc_missing")
+
+    xml_file = tmp_path / "edge.xml"
+    xml_file.write_text(
+        """<?xml version="1.0" encoding="UTF-8"?>
+<detector>
+    <interval begin="0.00" end="30.00" id="UNKNOWN_L1" flow="500.0" occupancy="5.0" speed="20.0"/>
+    <interval begin="0.00" end="30.00" id="S99_L1" flow="500.0" occupancy="5.0" speed="20.0"/>
+    <interval begin="0.00" end="30.00" id="S00_bad" flow="500.0" occupancy="5.0" speed="20.0"/>
+    <interval begin="0.00" end="30.00" id="S00_L1" flow="1200.0" occupancy="10.0" speed="45.0"/>
+</detector>
+""",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="scenario_id"):
+        parse_e1_xml(xml_file, scenario_id="   ")
+
+    df = parse_e1_xml(xml_file, scenario_id="sc_edge")
+    assert len(df) == 1
+    assert df.loc[0, "speed_kmh"] == pytest.approx(130.0)  # 45 m/s = 162 km/h clipped to MAX_SPEED_KMH
+
+    with pytest.raises(ValueError):
+        locate_pair_for_position(float("nan"))
+    with pytest.raises(ValueError):
+        locate_pair_for_position(float("inf"))
+
+    with pytest.raises(ValueError, match="start_t"):
+        build_ground_truth(
+            df,
+            incident_events=[
+                {
+                    "scenario_id": "sc_edge",
+                    "incident_id": "INC_BAD",
+                    "incident_type": "breakdown_1lane",
+                    "pair_id": "P00",
+                    "start_t": 90,
+                    "end_t": 30,
+                }
+            ],
+        )
+    with pytest.raises(ValueError, match="Invalid pair_id"):
+        build_ground_truth(
+            df,
+            incident_events=[],
+            wave_events=[{"scenario_id": "sc_edge", "pair_id": "P99", "start_t": 30, "end_t": 30}],
+        )
+    with pytest.raises(ValueError, match="pair_id"):
+        build_ground_truth(
+            df,
+            incident_events=[],
+            wave_events=[{"scenario_id": "sc_edge", "start_t": 30, "end_t": 30}],
+        )
