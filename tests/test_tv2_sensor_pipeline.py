@@ -405,7 +405,8 @@ def test_smooth_sensor_data_isolation_causality_and_validation() -> None:
 
     # Strict causality: perturbing future tick t=180 cannot alter t <= 150
     df_future = df.copy()
-    df_future.loc[(df_future["station_id"] == "S00") & (df_future["timestamp"] == 180), "occupancy_pct"] = 99.0
+    future_mask = (df_future["station_id"] == "S00") & (df_future["timestamp"] == 180)
+    df_future.loc[future_mask, "occupancy_pct"] = 99.0
     smoothed_future = smooth_sensor_data(df_future, method="median_ema", window=3, alpha=0.4)
     past_mask = smoothed["timestamp"] <= 150
     pd.testing.assert_frame_equal(
