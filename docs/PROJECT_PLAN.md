@@ -35,15 +35,15 @@ Mỗi thành viên sở hữu **1 nhánh Git + 1 thư mục code + phần báo c
 
 ---
 
-## 3. Lộ Trình Thực Hiện 10 Tuần (5 Sprints × 2 Tuần & 5 Gates)
+## 3. Lộ Trình Thực Hiện 4 Tuần Nén (5 Sprints & 5 Gates · Hạn nội bộ 18/01/2027, Đệm 19/01)
 
-| Sprint / Tuần | Mục tiêu trọng tâm | Cổng kiểm soát cuối Sprint (Gate) |
+| Sprint / Mốc ngày | Mục tiêu trọng tâm | Cổng kiểm soát cuối Sprint (Gate) |
 | :---: | :--- | :--- |
-| **Sprint 1**<br>*(Tuần 1–2)* | Setup môi trường `.venv`, chạy `pytest -v` (toàn bộ pass); TV 1 cài Eclipse SUMO, dựng mạng 12 đoạn 500 m chạy xe thật kiểm chứng trên `sumo-gui`; TV 2–TV 5 mở rộng code & unit test TDD trên Mock Data. | **Gate 1 (Cuối Tuần 2):** 5/5 bạn mở PR đầu tiên vào `dev`, CI `verify-contracts` xanh 100%, TV 1 demo video/ảnh chạy xe SUMO. |
-| **Sprint 2**<br>*(Tuần 3–4)* | TV 1 hiệu chỉnh hành vi VN (`vn_standard` vs `vn_bad`), chạy đủ **12 kịch bản thật**; TV 2 xuất `sensor_data.csv` & `ground_truth.csv` thật (kèm 3 mức nhiễu & so sánh bộ lọc trung vị/bù mất gói). | **Gate 2 (Cuối Tuần 4):** Bộ dữ liệu SUMO thật v1.0 vượt qua 100% kiểm định Schema & bàn giao cho TV 3, TV 4, TV 5. |
-| **Sprint 3**<br>*(Tuần 5–6)* | TV 3 chạy Grid Search tối ưu `(T1..T5)` theo mức lưu lượng/nhiễu trên dữ liệu thật; TV 4 huấn luyện RF & MLP (LOSO/GroupKFold) + phân tích **Feature Importance** (đặc trưng `emergency_lane_flow_vph` VN). | **Gate 3 (Cuối Tuần 6):** Chốt bảng đối chứng AID thật (`DR, FAR, MTTD, PI, ROC`, Confusion Matrix) giữa 5 mô hình. |
-| **Sprint 4**<br>*(Tuần 7–8)* | TV 4 + TV 1 ghép **Closed-loop TraCI VSL** thật (`No-VSL` vs `VSL` kích hoạt bằng Cal #8 vs ML) xuất `vsl_comparison.csv`; TV 2 + TV 5 hoàn thiện kiểm chứng **Sim-to-Real CCTV** & Dashboard TMC **4 tab** (Auto-Play Replay, xuất hình báo cáo). | **Gate 4 — Code Freeze (Cuối Tuần 8):** Merge toàn bộ bản hoàn thiện vào `main`, demo chạy mượt 4 tab trên dữ liệu thật + video CCTV. |
-| **Sprint 5**<br>*(Tuần 9–10)* | **Tuần 9:** Mỗi TV viết phần báo cáo Word chuẩn đại học VN & 3–4 slide đúng module mình code, Leader tổng hợp bản hoàn chỉnh. **Tuần 10 (Buffer):** Xử lý phát sinh, diễn tập demo 15 phút & luyện phản biện hội đồng. | **Gate 5 (Cuối Tuần 10):** Hoàn chỉnh báo cáo, slide, bộ video/demo bảo vệ sẵn sàng nộp. |
+| **Sprint 1**<br>*(23/12 – 29/12/2026)* | Setup `.venv`, `pytest -v` xanh (**24/12**); TV 3 thu thập 2–3 clip CCTV + mốc sự cố (**27/12**); TV 1 cài Eclipse SUMO, hiệu chỉnh hành vi VN (`vn_standard` vs `vn_bad`) và chạy đủ **14 kịch bản thật** (**29/12**). | **Gate 1 (29/12/2026):** 5/5 mở PR vào `dev`, CI xanh 100%, đủ XML SUMO thật & clip CCTV trên Drive. |
+| **Sprint 2**<br>*(30/12 – 06/01/2027)* | TV 2 xuất `sensor_data.csv` & `ground_truth.csv` thật + lọc nhiễu 3 mức (**02/01**); TV 2 chạy YOLOv8n + ByteTrack Virtual Loop xuất `video_sensor_data.csv` (**06/01**). | **Gate 2 (06/01/2027):** Dữ liệu SUMO thật v1.0 & dữ liệu Virtual Loop CCTV đạt 100% Schema Data Contract. |
+| **Sprint 3**<br>*(03/01 – 08/01/2027 · gối đầu)* | TV 3 chạy Grid Search tối ưu `(T1..T5)` + phân tích sóng nén/nhiễu (**08/01**); TV 4 huấn luyện MLP (& RF tham khảo) theo LOSO + Feature Importance (**08/01**); cả nhóm dựng khung báo cáo Word song song từ **05/01**. | **Gate 3 (08/01/2027):** Chốt bảng đối chứng AID thật (`DR, FAR, MTTD, PI, ROC`, Confusion Matrix) & `cal8_params.json`, `mlp_model.joblib`. |
+| **Sprint 4**<br>*(09/01 – 15/01/2027)* | TV 4 + TV 1 ghép **Closed-loop TraCI VSL** thật (`No-VSL` vs `VSL`) xuất `vsl_comparison.csv` (**11/01**); TV 5 chạy Sim-to-Real & hoàn thiện Dashboard TMC **4 tab** (**14/01**). | **Gate 4 — Hard Freeze (15/01/2027):** Đóng băng code, merge vào `main`, demo mượt 4 tab & xuất đủ hình ảnh/video dự phòng. |
+| **Sprint 5**<br>*(16/01 – 18/01 + Đệm 19/01)* | TV 1 – TV 4 nộp chương Word + 3–4 slide đúng module (**16/01**); TV 5 tổng hợp chuẩn `tieu-luan-vn`, diễn tập 15 phút (**18/01**). Ngày **19/01** dành riêng để rà soát & chỉnh sửa lần cuối trước **20/01/2027**. | **Gate 5 (18/01/2027 · Đệm 19/01):** Hoàn chỉnh báo cáo, slide, video demo sẵn sàng nộp trước **20/01/2027**. |
 
 ---
 
@@ -52,7 +52,7 @@ Mỗi thành viên sở hữu **1 nhánh Git + 1 thư mục code + phần báo c
 1. **Khóa Hợp đồng Dữ liệu:** Mọi đầu vào/ra CSV tuân thủ tuyệt đối [`docs/DATA_CONTRACT.md`](DATA_CONTRACT.md) (4 bảng CSV + `BaseIncidentDetector`). Không tự ý sửa `src/common/` hoặc `configs/` khi chưa báo Leader.
 2. **Luật Git & CI:** Code trên nhánh `feat/tvX-*` của mình → chạy `pytest -v` xanh → mở **Pull Request vào `dev`** → chờ GitHub Actions CI (`verify-contracts`) xanh & Leader duyệt merge. **Không push trực tiếp lên `main` hoặc `dev`.**
 3. **Kỷ luật kiểm thử (TDD):** Mọi tính năng/sửa lỗi mới phải có unit test kèm theo trong `tests/test_tvX_*.py` và chứng minh test pass trước khi tạo PR.
-4. **Nhịp đồng bộ bền sức 10 tuần:** Họp **Weekly Sync 15–20 phút tối Chủ nhật** hằng tuần (review PR & chốt tiến độ) + nhắn cập nhật nhanh 3 dòng vào **tối Thứ 4** (*Đã xong gì – Kẹt gì – 3 ngày tới xong gì*).
+4. **Nhịp đồng bộ 4 tuần nước rút:** Họp **Stand-up nhanh 10–15 phút vào tối Thứ 4 & tối Chủ nhật** hằng tuần (review PR & tháo gỡ nút thắt ngay), kèm nguyên tắc báo tắc trong 24h để không trượt dây chuyền trước hạn **18/01/2027**.
 
 ---
 
@@ -69,5 +69,5 @@ Mỗi thành viên sở hữu **1 nhánh Git + 1 thư mục code + phần báo c
 
 Các bạn đọc kế hoạch trên và **phản hồi trực tiếp trên GitHub Issue** theo 3 nội dung:
 - [x] **Đăng ký / xác nhận đủ 5/5 vị trí** (`TV 1`: Lê Như Hoàng · `066206005759`, `TV 2`: Trần Quốc Phong · `075206006144`, `TV 3`: Dương Nguyễn Trung Kiên · `079206002256`, `TV 4`: Phạm Minh Sơn · `064206003269`, `TV 5`: Phan Thanh Tùng · `066206004656`).
-- [ ] **Góp ý điều chỉnh** (nếu có điểm nào trong phạm vi, khối lượng việc hoặc lịch **10 tuần / 5 Sprint** chưa hợp lý).
+- [ ] **Góp ý điều chỉnh** (nếu có điểm nào trong phạm vi, khối lượng việc hoặc lịch **4 tuần nén / hạn nội bộ 18/01/2027** chưa hợp lý).
 - [ ] **Xác nhận đã cài `.venv` và chạy `pytest -v` thành công (100% passed)** trên máy cá nhân.
