@@ -18,7 +18,7 @@
 2. **Bật Branch Protection trên GitHub** (`Settings → Branches → Add branch protection rule`):
    - Khóa nhánh `main`: bật *Require a pull request before merging* + *Require status checks to pass (`verify-contracts`)*.
    - Khóa nhánh `dev`: bật *Require a pull request before merging* (Leader review mới được merge).
-3. **Mời 4 thành viên vào Repo** với quyền `Write` và gửi file [`docs/ITS_Team_Task_Assignment_and_Conventions.xlsx`](ITS_Team_Task_Assignment_and_Conventions.xlsx) (sheet `01_Chon_Vai_Tro`) để 4 bạn tự đăng ký vào 4 vai **TV 1 → TV 4** (Leader **Phan Thanh Tùng** — `066206004656` giữ cố định vai **TV 5** để kiểm soát Data Contract, bộ chỉ số đánh giá và Dashboard TMC).
+3. **Mời 4 thành viên vào Repo** với quyền `Write`: **Lê Như Hoàng** (`@HoangLN714` — TV 1), **Trần Quốc Phong** (`@tranquocphong113` — TV 2), **Dương Nguyễn Trung Kiên** (`@trungkien09072006` — TV 3), **Phạm Minh Sơn** (`@minhson152` — TV 4). Danh sách đăng ký đã chốt **5/5** trong [`docs/ITS_Team_Task_Assignment_and_Conventions.xlsx`](ITS_Team_Task_Assignment_and_Conventions.xlsx) (Leader **Phan Thanh Tùng** — `066206004656`, `@tungf2006` giữ vai **TV 5**).
 4. **Tạo 5 GitHub Issues cho Tuần 1** (dùng mẫu `.github/ISSUE_TEMPLATE/task.md` đã dựng sẵn) & tạo sẵn 5 thư mục trên Google Drive chung (`01_SUMO_Raw_XML/`, `02_CCTV_Clips/`, `03_Processed_CSV/`, `04_Trained_Models/`, `05_Report_and_Slides/`) để trao đổi file nặng ngoài Git.
 
 ---
@@ -36,13 +36,13 @@
 
 ## 3. Phân Công Chi Tiết, Ma Trận RACI & Tiêu Chuẩn Hoàn Thành (DoD)
 
-| Module | Phụ trách (Điền tên) | Đầu vào | Đầu ra bắt buộc (Deliverables) | Mục báo cáo / Slide đảm nhận |
+| Module | Phụ trách (Họ tên · MSSV · GitHub) | Đầu vào | Đầu ra bắt buộc (Deliverables) | Mục báo cáo / Slide đảm nhận |
 | :--- | :--- | :--- | :--- | :--- |
-| **TV 1** | *(Điền tên)* | `highway_config.yaml` | Mạng SUMO 6 km (5 km chính, 3+1 làn), 2 profile hành vi VN, 12–14 kịch bản chạy ổn định + metadata sự cố; phối hợp TV 4 chuẩn hóa tên edge/lane cho TraCI VSL *(yêu cầu cài Eclipse SUMO)* | Chương Cơ sở mô phỏng SUMO & đặc trưng cao tốc VN |
-| **TV 2** | *(Điền tên)* | E1 XML từ TV 1 + 2–3 clip CCTV & mốc sự cố từ TV 3 | `parser.py`, `noise_injector.py` (3 mức nhiễu + bộ lọc làm mượt), `ground_truth.py` → `sensor_data.csv` & `ground_truth.csv`; **thêm `video_virtual_loop.py`** (YOLOv8n + ByteTrack + đo ROI 3 vùng) xuất `video_sensor_data.csv` chuẩn Schema | Chương Thu thập dữ liệu cảm biến vòng từ, xử lý nhiễu & Vòng dò ảo CCTV |
-| **TV 3** | *(Điền tên)* | `sensor_data.csv` + 2–3 clip CCTV thô | California Gốc, #7, #8 kế thừa `BaseIncidentDetector` + Grid Search tối ưu `(T1..T5)` + phân tích độ nhạy 3 mức nhiễu & `wave_false_alarms` + lưu `cal8_params.json`; **hỗ trợ TV 2 tìm & gán nhãn mốc giây sự cố trên 2–3 clip CCTV** | Chương Thuật toán AID họ California, chống sóng nén & tối ưu ngưỡng |
-| **TV 4** | *(Điền tên & MSSV)* | `sensor_data.csv` + SUMO TraCI | Đối chứng chính **MLP** (kèm RF tham khảo, Feature Importance) + `mlp_model.joblib` cho Sim-to-Real → `predictions_mlp.csv`; VSL Controller (`100→80→60 km/h`) → `vsl_comparison.csv` *(bắt buộc cài Eclipse SUMO để chạy TraCI Closed-loop)* | Chương Mô hình MLP đối chứng & Điều khiển tốc độ biến thiên VSL |
-| **TV 5** | **Phan Thanh Tùng** (`066206004656`) *(Leader)* | `ground_truth.csv`, `predictions_*.csv`, `vsl_comparison.csv`, `video_sensor_data.csv` | Bộ tính `DR, FAR, MTTD, PI, ROC/AUC` + Dashboard Streamlit TMC hoàn chỉnh (bản đồ 5 km, VSL, Replay & **Tab Sim-to-Real Video Verification**) | Chương Đánh giá thực nghiệm (SUMO + Sim-to-Real) & Demo TMC |
+| **TV 1** | **Lê Như Hoàng** (`066206005759` · `@HoangLN714`) | `highway_config.yaml` | Mạng SUMO 6 km (5 km chính, 3+1 làn), 2 profile hành vi VN, 12–14 kịch bản chạy ổn định + metadata sự cố; phối hợp TV 4 chuẩn hóa tên edge/lane cho TraCI VSL *(yêu cầu cài Eclipse SUMO)* | Chương Cơ sở mô phỏng SUMO & đặc trưng cao tốc VN |
+| **TV 2** | **Trần Quốc Phong** (`075206006144` · `@tranquocphong113`) | E1 XML từ TV 1 + 2–3 clip CCTV & mốc sự cố từ TV 3 | `parser.py`, `noise_injector.py` (3 mức nhiễu + bộ lọc làm mượt), `ground_truth.py` → `sensor_data.csv` & `ground_truth.csv`; **thêm `video_virtual_loop.py`** (YOLOv8n + ByteTrack + đo ROI 3 vùng) xuất `video_sensor_data.csv` chuẩn Schema | Chương Thu thập dữ liệu cảm biến vòng từ, xử lý nhiễu & Vòng dò ảo CCTV |
+| **TV 3** | **Dương Nguyễn Trung Kiên** (`079206002256` · `@trungkien09072006`) | `sensor_data.csv` + 2–3 clip CCTV thô | California Gốc, #7, #8 kế thừa `BaseIncidentDetector` + Grid Search tối ưu `(T1..T5)` + phân tích độ nhạy 3 mức nhiễu & `wave_false_alarms` + lưu `cal8_params.json`; **hỗ trợ TV 2 tìm & gán nhãn mốc giây sự cố trên 2–3 clip CCTV** | Chương Thuật toán AID họ California, chống sóng nén & tối ưu ngưỡng |
+| **TV 4** | **Phạm Minh Sơn** (`064206003269` · `@minhson152`) | `sensor_data.csv` + SUMO TraCI | Đối chứng chính **MLP** (kèm RF tham khảo, Feature Importance) + `mlp_model.joblib` cho Sim-to-Real → `predictions_mlp.csv`; VSL Controller (`100→80→60 km/h`) → `vsl_comparison.csv` *(bắt buộc cài Eclipse SUMO để chạy TraCI Closed-loop)* | Chương Mô hình MLP đối chứng & Điều khiển tốc độ biến thiên VSL |
+| **TV 5** | **Phan Thanh Tùng** (`066206004656` · `@tungf2006`) *(Leader)* | `ground_truth.csv`, `predictions_*.csv`, `vsl_comparison.csv`, `video_sensor_data.csv` | Bộ tính `DR, FAR, MTTD, PI, ROC/AUC` + Dashboard Streamlit TMC hoàn chỉnh (bản đồ 5 km, VSL, Replay & **Tab Sim-to-Real Video Verification**) | Chương Đánh giá thực nghiệm (SUMO + Sim-to-Real) & Demo TMC |
 
 ### Ma trận RACI (Ai làm — Ai chịu trách nhiệm cuối)
 - **R (Responsible — Làm trực tiếp):** TV phụ trách đúng thư mục `src/tvX_*/`.
