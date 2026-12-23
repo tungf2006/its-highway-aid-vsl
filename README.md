@@ -6,7 +6,8 @@
 > **Đề tài:** Phát hiện sự cố (so sánh California cải tiến và MLP) và điều tiết tốc độ VSL trên cao tốc: Từ mô phỏng SUMO đến kiểm chứng video thực tế.
 >
 > **Học phần:** Chuyên đề Hệ thống Giao thông Thông minh (ITS — `124007`, UTH)  
-> **Nhóm thực hiện:** Nhóm **Thanh Tùng** (5 thành viên) — **Tech Lead / Nhóm trưởng:** Phan Thanh Tùng (`066206004656` — phụ trách TV 5)
+> **Nhóm thực hiện:** Nhóm **Thanh Tùng** (5 thành viên) — **Tech Lead / Nhóm trưởng:** Phan Thanh Tùng (`066206004656` — phụ trách TV 5)  
+> **📌 Theo dõi tiến độ & việc cần làm ngay (cập nhật 23/12/2026):** Xem [`docs/TEAM_PROGRESS.md`](docs/TEAM_PROGRESS.md) *(lộ trình 4 tuần nén: hoàn thiện nội bộ **`18/01/2027`**, đệm **`19/01/2027`**)*
 
 ---
 
@@ -106,9 +107,11 @@ Lệnh `run_full_evaluation.py` luôn xuất kèm **`data/outputs/experiment_man
 
 ## 5. Tài Liệu Bắt Buộc Đọc Trước Khi Code
 
-1. [`docs/MEMBER_GUIDE.md`](docs/MEMBER_GUIDE.md) — **Sổ tay "cầm tay chỉ việc" từng bước cho TV 1 → TV 5** (cài đặt, lệnh chạy mẫu từng module, Sim-to-Real CCTV & FAQ xử lý lỗi).
-2. [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) — **Bản kế hoạch tổng hợp ngắn gọn** (phân công 5 TV, lộ trình 10 tuần / 5 Sprint & quy tắc nhóm).
-3. [`docs/TEAM_CHARTER_AND_KICKOFF.md`](docs/TEAM_CHARTER_AND_KICKOFF.md) — Sổ tay Leader, Agenda Kick-off, lộ trình 10 tuần & ma trận RACI chi tiết.
-4. [`docs/ARCHITECTURE_DESIGN.md`](docs/ARCHITECTURE_DESIGN.md) — Thiết kế hệ thống & bộ 6 sơ đồ (Architecture, ERD, Class, Sequence, State Machine, Use Case + file `.drawio`).
-5. [`docs/DATA_CONTRACT.md`](docs/DATA_CONTRACT.md) — Schema 4 bảng CSV & Interface Python dùng chung.
-6. [`CONTRIBUTING.md`](CONTRIBUTING.md) — Luật nhánh Git, quy ước Commit & quy trình Pull Request.
+1. [`docs/TEAM_PROGRESS.md`](docs/TEAM_PROGRESS.md) — **Bảng tiến độ tổng hợp TV 1 → TV 5** (đã làm, đang làm, cần làm ngay, deadline cứng & lưu ý kỹ thuật từng người).
+2. [`docs/MEMBER_GUIDE.md`](docs/MEMBER_GUIDE.md) — **Sổ tay "cầm tay chỉ việc" từng bước cho TV 1 → TV 5** (cài đặt, lệnh chạy mẫu từng module, Sim-to-Real CCTV & FAQ xử lý lỗi).
+3. [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) — **Bản kế hoạch tổng hợp ngắn gọn** (phân công 5 TV, lộ trình 4 tuần nén / hạn nội bộ **18/01/2027**, đệm 19/01 trước hạn 20/01/2027).
+4. [`docs/TEAM_CHARTER_AND_KICKOFF.md`](docs/TEAM_CHARTER_AND_KICKOFF.md) — Sổ tay Leader, Agenda Kick-off, bảng deadline cứng 23/12 → 19/01/2027 & ma trận RACI chi tiết.
+5. [`docs/VIDEO_CATALOG.md`](docs/VIDEO_CATALOG.md) — Danh mục clip CCTV mẫu & 5 link sự cố cao tốc thực tế cho luồng Sim-to-Real.
+6. [`docs/ARCHITECTURE_DESIGN.md`](docs/ARCHITECTURE_DESIGN.md) — Thiết kế hệ thống & bộ 6 sơ đồ (Architecture, ERD, Class, Sequence, State Machine, Use Case + file `.drawio`).
+7. [`docs/DATA_CONTRACT.md`](docs/DATA_CONTRACT.md) — Schema 4 bảng CSV & Interface Python dùng chung.
+8. [`CONTRIBUTING.md`](CONTRIBUTING.md) — Luật nhánh Git, quy ước Commit & quy trình Pull Request.
