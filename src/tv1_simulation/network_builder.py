@@ -2,13 +2,52 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from src.common.config import RAW_DATA_DIR, STATION_IDS, load_config
 
 SUMO_FILES_DIR: Path = RAW_DATA_DIR / "sumo_files"
+EMERGENCY_SHOULDER_SPEED_KMH: float = 45.0
+
+
+def ensure_sumo_home() -> None:
+    """Populate SUMO_HOME from the eclipse-sumo Python package when unset."""
+    if os.environ.get("SUMO_HOME"):
+        return
+    try:
+        import sumo
+    except ImportError:
+        return
+    sumo_home = getattr(sumo, "SUMO_HOME", None)
+    if sumo_home:
+        os.environ["SUMO_HOME"] = str(sumo_home)
+
+
+def resolve_sumo_binary(binary_name: str) -> str:
+    """Resolve a SUMO executable from PATH, active venv Scripts/bin, or SUMO_HOME/bin."""
+    found = shutil.which(binary_name)
+    if found:
+        return found
+    if binary_name not in {"sumo", "sumo-gui", "netconvert"}:
+        return binary_name
+    candidates: list[Path] = []
+    scripts_dir = Path(sys.executable).resolve().parent
+    candidates.extend([scripts_dir / f"{binary_name}.exe", scripts_dir / binary_name])
+    ensure_sumo_home()
+    sumo_home = os.environ.get("SUMO_HOME")
+    if sumo_home:
+        bin_dir = Path(sumo_home) / "bin"
+        candidates.extend([bin_dir / f"{binary_name}.exe", bin_dir / binary_name])
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return binary_name
+
 
 _STATION_TO_VSL_EDGE: dict[str, str] = {
     station_id: f"seg_{idx:02d}" for idx, station_id in enumerate(STATION_IDS)
@@ -18,9 +57,7 @@ _STATION_TO_VSL_EDGE: dict[str, str] = {
 def station_to_vsl_edge(station_id: str) -> str:
     """Map sensor station S{k:02d} to its upstream 500 m approach edge seg_{k:02d}."""
     if station_id not in _STATION_TO_VSL_EDGE:
-        raise ValueError(
-            f"Unknown station_id '{station_id}'. Expected one of {STATION_IDS}."
-        )
+        raise ValueError(f"Unknown station_id '{station_id}'. Expected one of {STATION_IDS}.")
     return _STATION_TO_VSL_EDGE[station_id]
 
 
@@ -35,6 +72,7 @@ def build_sumo_xml_files(
     output_dir: Path | str = SUMO_FILES_DIR,
     behavior: str = "vn_bad",
     demand_level: str = "medium",
+    random_seed: int | None = None,
 ) -> dict[str, Path]:
     """Generate SUMO XML assets for the 12-segment 6 km Vietnam expressway.
 
@@ -53,15 +91,11 @@ def build_sumo_xml_files(
 
     behaviors = sim_cfg["behaviors"]
     if behavior not in behaviors:
-        raise ValueError(
-            f"Unknown behavior '{behavior}'. Expected one of {sorted(behaviors)}."
-        )
+        raise ValueError(f"Unknown behavior '{behavior}'. Expected one of {sorted(behaviors)}.")
 
     demand_levels = sim_cfg["demand_levels_vph"]
     if demand_level not in demand_levels:
-        raise ValueError(
-            f"Unknown demand_level '{demand_level}'. Expected one of {sorted(demand_levels)}."
-        )
+        raise ValueError(f"Unknown demand_level '{demand_level}'. Expected one of {sorted(demand_levels)}.")
 
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -77,7 +111,7 @@ def build_sumo_xml_files(
 
     duration_s = int(sim_cfg["duration_s"])
     step_length_s = float(sim_cfg["step_length_s"])
-    random_seed = int(sim_cfg["random_seed"])
+    resolved_seed = int(sim_cfg["random_seed"]) if random_seed is None else int(random_seed)
 
     behavior_cfg = behaviors[behavior]
     demand_vph = float(demand_levels[demand_level])
@@ -122,7 +156,7 @@ def build_sumo_xml_files(
                 {
                     "index": "0",
                     "allow": "emergency custom1",
-                    "speed": f"{speed_limit_ms:.4f}",
+                    "speed": f"{EMERGENCY_SHOULDER_SPEED_KMH / 3.6:.4f}",
                 },
             )
             start_main = 1
@@ -210,6 +244,10 @@ def build_sumo_xml_files(
                 "decel": "4.5",
                 "sigma": f"{sigma:.2f}",
                 "lcPushy": f"{lc_pushy:.2f}",
+                "lcKeepRight": "0.0",
+                "lcSpeedGain": "5.0",
+                "lcOvertakeRight": "1.0",
+                "lcAssertive": "1.5",
                 "color": "1,0,1",
             },
         )
@@ -280,7 +318,7 @@ def build_sumo_xml_files(
                 "begin": "0",
                 "end": str(duration_s),
                 "vehsPerHour": f"{demand_vph * violator_ratio:.1f}",
-                "departLane": "best",
+                "departLane": "1",
                 "departSpeed": "max",
             },
         )
@@ -317,10 +355,11 @@ def build_sumo_xml_files(
     ET.SubElement(time_el, "step-length", {"value": f"{step_length_s:.1f}"})
 
     rng_el = ET.SubElement(cfg_root, "random_number")
-    ET.SubElement(rng_el, "seed", {"value": str(random_seed)})
+    ET.SubElement(rng_el, "seed", {"value": str(resolved_seed)})
 
     proc_el = ET.SubElement(cfg_root, "processing")
     ET.SubElement(proc_el, "time-to-teleport", {"value": "-1"})
+    ET.SubElement(proc_el, "collision.action", {"value": "warn"})
 
     sumocfg_path = _write_xml(cfg_root, out_dir / "highway.sumocfg")
 
@@ -347,24 +386,24 @@ def compile_sumo_network(
     if not edges.is_file():
         raise FileNotFoundError(f"Edges XML file not found: {edges}")
 
-    net_out = (
-        Path(output_net_path)
-        if output_net_path is not None
-        else nodes.parent / "highway.net.xml"
-    )
+    net_out = Path(output_net_path) if output_net_path is not None else nodes.parent / "highway.net.xml"
     net_out.parent.mkdir(parents=True, exist_ok=True)
 
+    ensure_sumo_home()
+    resolved_netconvert = resolve_sumo_binary(netconvert_binary)
+    same_dir = nodes.resolve().parent == edges.resolve().parent == net_out.resolve().parent
     cmd = [
-        netconvert_binary,
+        resolved_netconvert,
         "--node-files",
-        str(nodes),
+        nodes.name if same_dir else str(nodes),
         "--edge-files",
-        str(edges),
+        edges.name if same_dir else str(edges),
         "-o",
-        str(net_out),
+        net_out.name if same_dir else str(net_out),
     ]
+    run_cwd = str(nodes.resolve().parent) if same_dir else None
     try:
-        subprocess.run(cmd, check=True, capture_output=True, text=True)
+        subprocess.run(cmd, check=True, capture_output=True, text=True, cwd=run_cwd)
     except FileNotFoundError as exc:
         raise RuntimeError(
             f"SUMO '{netconvert_binary}' binary not found. Install Eclipse SUMO and add it to PATH."

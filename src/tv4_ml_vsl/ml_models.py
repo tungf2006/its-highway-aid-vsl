@@ -44,8 +44,7 @@ class MLIncidentDetector(BaseIncidentDetector):
     ) -> None:
         if model_type not in VALID_MODEL_TYPES:
             raise ValueError(
-                f"Unsupported model_type: {model_type!r}. "
-                f"Expected one of {sorted(VALID_MODEL_TYPES)}."
+                f"Unsupported model_type: {model_type!r}. Expected one of {sorted(VALID_MODEL_TYPES)}."
             )
         if not (0.0 <= threshold <= 1.0):
             raise ValueError(f"threshold must be within [0.0, 1.0], got {threshold}")
@@ -153,9 +152,7 @@ class MLIncidentDetector(BaseIncidentDetector):
     ) -> list[dict[str, Any]]:
         """Score all available station pairs causally for one 30-second snapshot."""
         if not self._is_fitted or self._model is None:
-            raise RuntimeError(
-                "MLIncidentDetector must be fitted via fit() before calling detect_step()."
-            )
+            raise RuntimeError("MLIncidentDetector must be fitted via fit() before calling detect_step().")
 
         for sid, reading in station_snapshot.items():
             hist = self._station_history.setdefault(sid, deque(maxlen=3))
@@ -164,9 +161,7 @@ class MLIncidentDetector(BaseIncidentDetector):
                     "flow_vph": float(reading["flow_vph"]),
                     "speed_kmh": float(reading["speed_kmh"]),
                     "occupancy_pct": float(reading["occupancy_pct"]),
-                    "emergency_lane_flow_vph": float(
-                        reading.get("emergency_lane_flow_vph", 0.0)
-                    ),
+                    "emergency_lane_flow_vph": float(reading.get("emergency_lane_flow_vph", 0.0)),
                 }
             )
 
@@ -197,7 +192,7 @@ class MLIncidentDetector(BaseIncidentDetector):
         probs = self._predict_positive_proba(X_step)
 
         results: list[dict[str, Any]] = []
-        for pair_id, prob in zip(active_pairs, probs):
+        for pair_id, prob in zip(active_pairs, probs, strict=True):
             score = float(np.clip(prob, 0.0, 1.0))
             if score >= self.threshold:
                 streak = self._pair_streaks.get(pair_id, 0) + 1
@@ -268,8 +263,7 @@ def evaluate_leave_one_scenario_out(
     """
     if model_type not in VALID_MODEL_TYPES:
         raise ValueError(
-            f"Unsupported model_type: {model_type!r}. "
-            f"Expected one of {sorted(VALID_MODEL_TYPES)}."
+            f"Unsupported model_type: {model_type!r}. Expected one of {sorted(VALID_MODEL_TYPES)}."
         )
 
     validate_sensor_data(sensor_df)

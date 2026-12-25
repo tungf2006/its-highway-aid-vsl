@@ -13,12 +13,17 @@ import pytest
 from src.tv1_simulation import (
     SUMO_FILES_DIR,
     IncidentEvent,
+    ScenarioSpec,
+    build_default_scenario_matrix,
     build_sumo_xml_files,
     compile_sumo_network,
     position_to_edge_offset,
+    run_batch_scenarios,
     run_sumo_incident_scenario,
     station_to_vsl_edge,
 )
+from src.tv1_simulation.batch_runner import main as batch_main
+from src.tv1_simulation.network_builder import EMERGENCY_SHOULDER_SPEED_KMH
 
 
 class _FakeVehicleAPI:
@@ -79,9 +84,7 @@ class _FakeTraCI:
 
 
 def test_build_sumo_xml_12_segment_topology(tmp_path: Path) -> None:
-    paths = build_sumo_xml_files(
-        output_dir=tmp_path, behavior="vn_bad", demand_level="medium"
-    )
+    paths = build_sumo_xml_files(output_dir=tmp_path, behavior="vn_bad", demand_level="medium")
     assert set(paths.keys()) == {"nodes", "edges", "routes", "detectors", "sumocfg"}
     for file_path in paths.values():
         assert file_path.is_file()
@@ -142,9 +145,7 @@ def test_build_sumo_xml_12_segment_topology(tmp_path: Path) -> None:
 
 
 def test_network_builder_profiles_and_validation(tmp_path: Path) -> None:
-    std_paths = build_sumo_xml_files(
-        output_dir=tmp_path / "std", behavior="vn_standard", demand_level="low"
-    )
+    std_paths = build_sumo_xml_files(output_dir=tmp_path / "std", behavior="vn_standard", demand_level="low")
     std_routes = ET.parse(std_paths["routes"]).getroot()
     std_flow_ids = {fl.attrib["id"] for fl in std_routes.findall("flow")}
     assert "f_car" in std_flow_ids
@@ -152,9 +153,7 @@ def test_network_builder_profiles_and_validation(tmp_path: Path) -> None:
     assert "f_truck_slow_left" not in std_flow_ids
     assert "f_vn_violator" not in std_flow_ids
 
-    bad_paths = build_sumo_xml_files(
-        output_dir=tmp_path / "bad", behavior="vn_bad", demand_level="high"
-    )
+    bad_paths = build_sumo_xml_files(output_dir=tmp_path / "bad", behavior="vn_bad", demand_level="high")
     bad_routes = ET.parse(bad_paths["routes"]).getroot()
     bad_flows = {fl.attrib["id"]: fl for fl in bad_routes.findall("flow")}
     bad_vtypes = {vt.attrib["id"]: vt for vt in bad_routes.findall("vType")}
@@ -335,3 +334,113 @@ def test_incident_event_validation_and_mocked_traci_lifecycle(
             paths["edges"],
             netconvert_binary="__missing_netconvert__",
         )
+
+
+def test_calibrated_shoulder_and_violator_parameters(tmp_path: Path) -> None:
+    paths = build_sumo_xml_files(output_dir=tmp_path / "calib", behavior="vn_bad", demand_level="high")
+    edges_root = ET.parse(paths["edges"]).getroot()
+    for edge in edges_root.findall("edge"):
+        shoulder = edge.find("lane[@index='0']")
+        assert shoulder is not None
+        assert float(shoulder.attrib["speed"]) == pytest.approx(EMERGENCY_SHOULDER_SPEED_KMH / 3.6, rel=1e-3)
+
+    routes_root = ET.parse(paths["routes"]).getroot()
+    violator = routes_root.find("vType[@id='vn_violator']")
+    assert violator is not None
+    assert violator.attrib["lcKeepRight"] == "0.0"
+    assert violator.attrib["lcOvertakeRight"] == "1.0"
+    violator_flow = routes_root.find("flow[@id='f_vn_violator']")
+    assert violator_flow is not None
+    assert violator_flow.attrib["departLane"] == "1"
+
+    cfg_root = ET.parse(paths["sumocfg"]).getroot()
+    collision_el = cfg_root.find("./processing/collision.action")
+    assert collision_el is not None
+    assert collision_el.attrib["value"] == "warn"
+
+
+def test_batch_runner_matrix_and_execution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    matrix = build_default_scenario_matrix()
+    assert len(matrix) == 15
+    assert len({spec.scenario_id for spec in matrix}) == 15
+
+    incident_specs = [spec for spec in matrix if spec.event is not None]
+    baseline_specs = [spec for spec in matrix if spec.event is None]
+    assert len(incident_specs) == 12
+    assert len(baseline_specs) == 3
+
+    class _BatchFakeTraCI(_FakeTraCI):
+        def start(self, cmd: list[str]) -> None:
+            super().start(cmd)
+            cfg_idx = cmd.index("-c") + 1
+            cfg_dir = Path(cmd[cfg_idx]).parent
+            prefix = ""
+            if "--output-prefix" in cmd:
+                prefix = cmd[cmd.index("--output-prefix") + 1]
+            (cfg_dir / f"{prefix}e1_output.xml").write_text("<detector/>", encoding="utf-8")
+
+    subset = [
+        ScenarioSpec("vn_standard_low_brk1", "vn_standard", "low", incident_specs[0].event),
+        baseline_specs[0],
+    ]
+    out_root = tmp_path / "batch_out"
+    handoff_dir = tmp_path / "handoff"
+    fake_traci = _BatchFakeTraCI()
+    summary = run_batch_scenarios(
+        output_root=out_root,
+        scenarios=subset,
+        compile_network=False,
+        traci_module=fake_traci,
+        handoff_dir=handoff_dir,
+        random_seed=77,
+    )
+
+    assert len(summary) == 2
+    assert (out_root / "batch_manifest.json").is_file()
+    for row in summary:
+        sid = row["scenario_id"]
+        assert row["random_seed"] == 77
+        assert (handoff_dir / f"{sid}_e1_output.xml").is_file()
+        meta_file = handoff_dir / f"{sid}_incident_metadata.json"
+        assert meta_file.is_file()
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        assert meta["behavior"] == row["behavior"]
+        assert meta["demand_level"] == row["demand_level"]
+        assert meta["random_seed"] == 77
+
+    with pytest.raises(FileNotFoundError, match="e1_output.xml"):
+        run_batch_scenarios(
+            output_root=tmp_path / "missing_xml",
+            scenarios=subset[:1],
+            compile_network=False,
+            traci_module=_FakeTraCI(),
+            handoff_dir=tmp_path / "missing_handoff",
+        )
+
+    with pytest.raises(ValueError, match="at least one"):
+        run_batch_scenarios(output_root=tmp_path / "empty", scenarios=[], compile_network=False)
+
+    captured_seeds: list[int | None] = []
+
+    def _fake_batch(**kwargs: Any) -> list[dict[str, Any]]:
+        captured_seeds.append(kwargs.get("random_seed"))
+        return [{"scenario_id": s.scenario_id} for s in kwargs["scenarios"]]
+
+    monkeypatch.setattr("src.tv1_simulation.batch_runner.run_batch_scenarios", _fake_batch)
+    assert (
+        batch_main(
+            [
+                "--output-dir",
+                str(tmp_path / "cli"),
+                "--no-compile",
+                "--only",
+                "vn_bad_high_none",
+                "--seed",
+                "99",
+            ]
+        )
+        == 0
+    )
+    assert captured_seeds == [99]
+    with pytest.raises(ValueError, match="No matching scenarios"):
+        batch_main(["--only", "nonexistent_scenario"])

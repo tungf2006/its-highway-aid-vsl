@@ -200,8 +200,7 @@ def _generate_scenario_sensor_and_gt(
                 emg_flow = float(
                     max(
                         0.0,
-                        0.08 * spec.base_flow_vph * congestion_ratio
-                        + float(rng.uniform(10.0, 35.0)),
+                        0.08 * spec.base_flow_vph * congestion_ratio + float(rng.uniform(10.0, 35.0)),
                     )
                 )
             else:
@@ -224,8 +223,7 @@ def _generate_scenario_sensor_and_gt(
         # Ground truth per consecutive station pair P00..P09
         for pair_idx, (pair_id, up_s, down_s) in enumerate(STATION_PAIRS):
             in_incident = (
-                pair_id == spec.incident_pair_id
-                and spec.incident_start_t <= ts <= spec.incident_end_t
+                pair_id == spec.incident_pair_id and spec.incident_start_t <= ts <= spec.incident_end_t
             )
             down_wave = _wave_window_for_station(spec, pair_idx + 1, interval_s)
             up_wave = _wave_window_for_station(spec, pair_idx, interval_s)
@@ -385,9 +383,7 @@ def generate_mock_datasets(
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Generate deterministic mock sensor_data, ground_truth, and vsl_comparison DataFrames."""
     if interval_s != SAMPLING_INTERVAL_S:
-        raise ValueError(
-            f"interval_s must equal configured sampling interval ({SAMPLING_INTERVAL_S}s)"
-        )
+        raise ValueError(f"interval_s must equal configured sampling interval ({SAMPLING_INTERVAL_S}s)")
     if duration_s < interval_s or duration_s % interval_s != 0:
         raise ValueError(
             f"duration_s ({duration_s}) must be a positive multiple of interval_s ({interval_s})"

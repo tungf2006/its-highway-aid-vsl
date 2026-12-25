@@ -85,10 +85,12 @@ def test_streamlit_dashboard_renders_3_tabs_without_errors_or_deprecations(
     main(processed_dir=processed_dir, output_dir=output_dir)
 
     assert APP_PATH.is_file(), f"Streamlit app not found at {APP_PATH}"
-    app_source = APP_PATH.read_text(encoding="utf-8")
-    assert "use_container_width" not in app_source
-    assert 'delta_color="off"' in app_source or "delta_color='off'" in app_source
-    assert 'delta_color="inverse"' in app_source or "delta_color='inverse'" in app_source
+    tv5_sources = "\n".join(
+        py_file.read_text(encoding="utf-8") for py_file in sorted(APP_PATH.parent.rglob("*.py"))
+    )
+    assert "use_container_width" not in tv5_sources
+    assert 'delta_color="off"' in tv5_sources or "delta_color='off'" in tv5_sources
+    assert 'delta_color="inverse"' in tv5_sources or "delta_color='inverse'" in tv5_sources
 
     monkeypatch.setenv("ITS_PROCESSED_DIR", str(processed_dir))
     monkeypatch.setenv("ITS_OUTPUT_DIR", str(output_dir))
@@ -103,9 +105,7 @@ def test_streamlit_dashboard_renders_3_tabs_without_errors_or_deprecations(
     tab1_metrics = at.tabs[0].metric
     assert len(tab1_metrics) == 4
     min_speed_metrics = [
-        m
-        for m in tab1_metrics
-        if "thấp nhất" in m.label.lower() or "min speed" in m.label.lower()
+        m for m in tab1_metrics if "thấp nhất" in m.label.lower() or "min speed" in m.label.lower()
     ]
     assert len(min_speed_metrics) == 1
     assert min_speed_metrics[0].proto.color == MetricProto.MetricColor.GRAY
@@ -164,3 +164,108 @@ def test_load_sim_to_real_bundle_ignores_zero_byte_files(tmp_path: Path) -> None
     video_df, pred_c8, pred_mlp, adv_df, is_real = _load_sim_to_real_bundle(processed_dir, output_dir)
     assert is_real is False
     assert not video_df.empty and not pred_c8.empty and not pred_mlp.empty and not adv_df.empty
+
+
+def test_tv5_package_exports() -> None:
+    """TV 5 package root exposes all evaluation engine functions."""
+    import src.tv5_eval_dashboard as tv5
+
+    for fn_name in (
+        "compute_aid_metrics",
+        "compute_confusion_matrix",
+        "compute_roc_data",
+        "compute_segmented_aid_metrics",
+        "compute_vsl_kpi_summary",
+    ):
+        assert hasattr(tv5, fn_name), f"Missing export: {fn_name}"
+
+
+def test_run_full_evaluation_real_csv_workflow_and_guards(tmp_path: Path) -> None:
+    """run_full_evaluation reads existing CSVs, computes segments + VSL KPIs, and guards errors."""
+    import json
+
+    from scripts.run_full_evaluation import run_full_evaluation
+    from scripts.run_pipeline_demo import main as run_demo
+
+    processed_dir = tmp_path / "processed"
+    output_dir = tmp_path / "outputs"
+    run_demo(processed_dir=processed_dir, output_dir=output_dir)
+
+    # Remove summary outputs to prove run_full_evaluation generates them purely from inputs
+    (output_dir / "metrics_summary.csv").unlink()
+    res = run_full_evaluation(processed_dir=processed_dir, output_dir=output_dir, strict_all_models=True)
+
+    assert (output_dir / "metrics_summary.csv").is_file()
+    assert (output_dir / "metrics_segmented.csv").is_file()
+    assert (output_dir / "vsl_kpi_summary.json").is_file()
+
+    summary_df = res["metrics_summary"]
+    assert set(summary_df["model_name"].astype(str)) == EXPECTED_MODELS
+    for col in ("TP", "FP", "TN", "FN"):
+        assert col in summary_df.columns
+
+    seg_df = res["metrics_segmented"]
+    assert set(seg_df["dimension"].unique()) == {
+        "by_scenario_group",
+        "by_incident_type",
+        "by_flow_level",
+    }
+    assert set(seg_df["model_name"].astype(str)) == EXPECTED_MODELS
+
+    vsl_json = json.loads((output_dir / "vsl_kpi_summary.json").read_text(encoding="utf-8"))
+    assert vsl_json["delay_reduction_pct"] > 0.0
+
+    # Optional vsl_comparison.csv: when absent, evaluation succeeds with vsl_kpi=None
+    (output_dir / "vsl_comparison.csv").unlink()
+    (output_dir / "vsl_kpi_summary.json").unlink()
+    res_no_vsl = run_full_evaluation(processed_dir=processed_dir, output_dir=output_dir)
+    assert res_no_vsl["vsl_kpi"] is None
+    assert res_no_vsl["vsl_kpi_path"] is None
+
+    # strict_all_models=True rejects missing canonical prediction files
+    (output_dir / "predictions_rf.csv").unlink()
+    with pytest.raises(FileNotFoundError, match="predictions_rf.csv"):
+        run_full_evaluation(processed_dir=processed_dir, output_dir=output_dir, strict_all_models=True)
+
+    # Non-strict still works with remaining 4 models
+    res_partial = run_full_evaluation(
+        processed_dir=processed_dir, output_dir=output_dir, strict_all_models=False
+    )
+    assert len(res_partial["metrics_summary"]) == 4
+
+    # Corrupted prediction schema must raise ValueError
+    (output_dir / "predictions_cal_8.csv").write_text("bad_col\n1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing required columns"):
+        run_full_evaluation(processed_dir=processed_dir, output_dir=output_dir)
+
+
+def test_dashboard_new_tab2_and_tab3_figures(tmp_path: Path) -> None:
+    """New Confusion Matrix, Segmented Bar, and VSL Station Impact figures build cleanly."""
+    from scripts.run_pipeline_demo import main as run_demo
+    from src.tv5_eval_dashboard.app import (
+        _build_confusion_matrix_figure,
+        _build_segmented_bar_figure,
+        _build_segmented_dataframe,
+        _build_vsl_station_impact_figure,
+        _load_datasets,
+    )
+
+    processed_dir = tmp_path / "processed"
+    output_dir = tmp_path / "outputs"
+    run_demo(processed_dir=processed_dir, output_dir=output_dir)
+    loaded = _load_datasets(processed_dir, output_dir)
+    assert loaded is not None
+    sensor_df, gt_df, vsl_df, _summary_df, predictions = loaded
+
+    cm_fig = _build_confusion_matrix_figure({"TP": 80, "FP": 2, "TN": 3500, "FN": 18}, "California #8")
+    assert len(cm_fig.data) == 1
+
+    seg_df = _build_segmented_dataframe(gt_df, predictions, sensor_df=sensor_df)
+    assert not seg_df.empty
+    assert set(seg_df["dimension"].unique()) == {"by_scenario_group", "by_incident_type", "by_flow_level"}
+
+    bar_fig = _build_segmented_bar_figure(seg_df, "by_scenario_group", "FAR_pct", "FAR (%)")
+    assert len(bar_fig.data) == 5
+
+    station_fig = _build_vsl_station_impact_figure(vsl_df)
+    assert len(station_fig.data) == 4

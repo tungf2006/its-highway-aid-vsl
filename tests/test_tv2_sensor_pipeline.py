@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -10,8 +11,19 @@ import pytest
 
 from src.common.config import PAIR_IDS, STATION_POSITIONS_M
 from src.common.schemas import validate_ground_truth, validate_sensor_data
+from src.tv2_sensor_pipeline.batch_processor import (
+    detect_compression_wave_events,
+    discover_sumo_handoff_pairs,
+    main as batch_processor_main,
+    process_sumo_batch,
+)
 from src.tv2_sensor_pipeline.ground_truth import build_ground_truth, locate_pair_for_position
-from src.tv2_sensor_pipeline.noise_injector import NOISE_PROFILES, inject_sensor_noise
+from src.tv2_sensor_pipeline.noise_injector import (
+    NOISE_PROFILES,
+    SMOOTH_METHODS,
+    inject_sensor_noise,
+    smooth_sensor_data,
+)
 from src.tv2_sensor_pipeline.parser import parse_e1_xml
 
 
@@ -288,8 +300,308 @@ def test_ground_truth_pair_mapping_and_wave_events() -> None:
         ("sc_2", 120, "P01"),
     }
     actual_wave_keys = set(
-        zip(wave_rows["scenario_id"], wave_rows["timestamp"], wave_rows["pair_id"])
+        zip(wave_rows["scenario_id"], wave_rows["timestamp"], wave_rows["pair_id"], strict=True)
     )
     assert actual_wave_keys == expected_wave_keys
     # Incident rows unchanged
     assert (gt_with_wave["is_incident"] == gt_no_wave["is_incident"]).all()
+
+
+def test_smooth_sensor_data_reduces_high_level_spike_noise() -> None:
+    """Proves Median, EMA, and Median+EMA filters suppress high-level spikes and jitter."""
+    rows: list[dict[str, object]] = []
+    for ts in range(30, 30 * 120 + 1, 30):
+        for st_id, base_flow, base_speed, base_occ in (
+            ("S00", 3200.0, 88.0, 18.0),
+            ("S01", 3100.0, 92.0, 16.0),
+            ("S02", 3300.0, 85.0, 20.0),
+            ("S03", 3000.0, 90.0, 17.0),
+            ("S04", 3150.0, 89.0, 19.0),
+        ):
+            rows.append(
+                {
+                    "scenario_id": "vn_bad_high_none",
+                    "timestamp": ts,
+                    "station_id": st_id,
+                    "position_m": STATION_POSITIONS_M[st_id],
+                    "flow_vph": base_flow,
+                    "speed_kmh": base_speed,
+                    "occupancy_pct": base_occ,
+                    "emergency_lane_flow_vph": 40.0,
+                    "is_noisy": 0,
+                }
+            )
+    clean_df = pd.DataFrame(rows)
+    noisy_high = inject_sensor_noise(clean_df, level="high", seed=42)
+
+    raw_occ_err = (noisy_high["occupancy_pct"] - clean_df["occupancy_pct"]).abs()
+    raw_speed_err = (noisy_high["speed_kmh"] - clean_df["speed_kmh"]).abs()
+    raw_occ_mae = float(raw_occ_err.mean())
+    raw_occ_p99 = float(raw_occ_err.quantile(0.99))
+    raw_occ_max = float(raw_occ_err.max())
+    raw_speed_mae = float(raw_speed_err.mean())
+
+    # Sanity check: high noise actually injected significant spikes (> 18% occ error)
+    assert raw_occ_p99 > 18.0
+    assert raw_occ_max > 20.0
+
+    assert set(SMOOTH_METHODS) == {"median", "ema", "median_ema"}
+    for method in SMOOTH_METHODS:
+        filtered = smooth_sensor_data(noisy_high, method=method, window=5, alpha=0.35)
+        validate_sensor_data(filtered)
+        assert list(filtered["timestamp"]) == list(noisy_high["timestamp"])
+        assert list(filtered["station_id"]) == list(noisy_high["station_id"])
+        assert (filtered["is_noisy"] == 1).all()
+
+        filt_occ_err = (filtered["occupancy_pct"] - clean_df["occupancy_pct"]).abs()
+        filt_speed_err = (filtered["speed_kmh"] - clean_df["speed_kmh"]).abs()
+        assert float(filt_occ_err.mean()) < raw_occ_mae * 0.65
+        assert float(filt_occ_err.quantile(0.99)) < raw_occ_p99 * 0.50
+        assert float(filt_occ_err.max()) < raw_occ_max * 0.80
+        assert float(filt_speed_err.mean()) < raw_speed_mae * 0.65
+
+    # Isolated +25% spike must be eliminated completely by causal median(window=3)
+    spike_df = clean_df[clean_df["station_id"] == "S00"].head(10).copy().reset_index(drop=True)
+    spike_df["is_noisy"] = 1
+    spike_df.loc[5, "occupancy_pct"] = 43.0  # +25% isolated spike over 18.0% baseline
+    med_df = smooth_sensor_data(spike_df, method="median", window=3)
+    assert med_df.loc[5, "occupancy_pct"] == pytest.approx(18.0)
+
+
+def test_smooth_sensor_data_isolation_causality_and_validation() -> None:
+    """Verifies per-station isolation, strict causality, immutability, and parameter validation."""
+    rows: list[dict[str, object]] = []
+    for ts in (30, 60, 90, 120, 150, 180):
+        rows.append(
+            {
+                "scenario_id": "sc_a",
+                "timestamp": ts,
+                "station_id": "S00",
+                "position_m": STATION_POSITIONS_M["S00"],
+                "flow_vph": 1000.0,
+                "speed_kmh": 95.0,
+                "occupancy_pct": 10.0,
+                "emergency_lane_flow_vph": 0.0,
+                "is_noisy": 1,
+            }
+        )
+        rows.append(
+            {
+                "scenario_id": "sc_a",
+                "timestamp": ts,
+                "station_id": "S01",
+                "position_m": STATION_POSITIONS_M["S01"],
+                "flow_vph": 5000.0,
+                "speed_kmh": 20.0,
+                "occupancy_pct": 85.0,
+                "emergency_lane_flow_vph": 300.0,
+                "is_noisy": 1,
+            }
+        )
+    df = pd.DataFrame(rows)
+    df_copy = df.copy()
+
+    smoothed = smooth_sensor_data(df, method="median_ema", window=3, alpha=0.4)
+    pd.testing.assert_frame_equal(df, df_copy)  # input not mutated
+
+    # Strict station isolation: constant series per station remain exact constants
+    s00 = smoothed[smoothed["station_id"] == "S00"]
+    s01 = smoothed[smoothed["station_id"] == "S01"]
+    assert np.allclose(s00["occupancy_pct"], 10.0)
+    assert np.allclose(s01["occupancy_pct"], 85.0)
+
+    # Strict causality: perturbing future tick t=180 cannot alter t <= 150
+    df_future = df.copy()
+    future_mask = (df_future["station_id"] == "S00") & (df_future["timestamp"] == 180)
+    df_future.loc[future_mask, "occupancy_pct"] = 99.0
+    smoothed_future = smooth_sensor_data(df_future, method="median_ema", window=3, alpha=0.4)
+    past_mask = smoothed["timestamp"] <= 150
+    pd.testing.assert_frame_equal(
+        smoothed.loc[past_mask].reset_index(drop=True),
+        smoothed_future.loc[past_mask].reset_index(drop=True),
+    )
+
+    with pytest.raises(ValueError, match="smooth method"):
+        smooth_sensor_data(df, method="kalman")
+    with pytest.raises(ValueError, match="window"):
+        smooth_sensor_data(df, method="median", window=0)
+    with pytest.raises(ValueError, match="alpha"):
+        smooth_sensor_data(df, method="ema", alpha=0.0)
+    with pytest.raises(ValueError, match="alpha"):
+        smooth_sensor_data(df, method="ema", alpha=1.5)
+
+
+def test_parser_and_ground_truth_edge_cases(tmp_path: Path) -> None:
+    """Covers parser input/clipping guards and ground-truth invalid event validation."""
+    with pytest.raises(FileNotFoundError):
+        parse_e1_xml(tmp_path / "missing.xml", scenario_id="sc_missing")
+
+    xml_file = tmp_path / "edge.xml"
+    xml_file.write_text(
+        """<?xml version="1.0" encoding="UTF-8"?>
+<detector>
+    <interval begin="0.00" end="30.00" id="UNKNOWN_L1" flow="500.0" occupancy="5.0" speed="20.0"/>
+    <interval begin="0.00" end="30.00" id="S99_L1" flow="500.0" occupancy="5.0" speed="20.0"/>
+    <interval begin="0.00" end="30.00" id="S00_bad" flow="500.0" occupancy="5.0" speed="20.0"/>
+    <interval begin="0.00" end="30.00" id="S00_L1" flow="1200.0" occupancy="10.0" speed="45.0"/>
+</detector>
+""",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="scenario_id"):
+        parse_e1_xml(xml_file, scenario_id="   ")
+
+    df = parse_e1_xml(xml_file, scenario_id="sc_edge")
+    assert len(df) == 1
+    assert df.loc[0, "speed_kmh"] == pytest.approx(130.0)  # 45 m/s = 162 km/h clipped to MAX_SPEED_KMH
+
+    with pytest.raises(ValueError):
+        locate_pair_for_position(float("nan"))
+    with pytest.raises(ValueError):
+        locate_pair_for_position(float("inf"))
+
+    with pytest.raises(ValueError, match="start_t"):
+        build_ground_truth(
+            df,
+            incident_events=[
+                {
+                    "scenario_id": "sc_edge",
+                    "incident_id": "INC_BAD",
+                    "incident_type": "breakdown_1lane",
+                    "pair_id": "P00",
+                    "start_t": 90,
+                    "end_t": 30,
+                }
+            ],
+        )
+    with pytest.raises(ValueError, match="Invalid pair_id"):
+        build_ground_truth(
+            df,
+            incident_events=[],
+            wave_events=[{"scenario_id": "sc_edge", "pair_id": "P99", "start_t": 30, "end_t": 30}],
+        )
+    with pytest.raises(ValueError, match="pair_id"):
+        build_ground_truth(
+            df,
+            incident_events=[],
+            wave_events=[{"scenario_id": "sc_edge", "start_t": 30, "end_t": 30}],
+        )
+
+
+def test_process_sumo_batch_handles_incident_and_compression_wave_baseline(tmp_path: Path) -> None:
+    """Verifies end-to-end TV 1 handoff XML+JSON -> validated sensor_data, 3 noise levels & ground_truth."""
+    raw_dir = tmp_path / "handoff"
+    out_dir = tmp_path / "processed"
+    raw_dir.mkdir()
+
+    # Scenario 1: incident at position 2250m (P03) during [60, 90]
+    inc_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<detector>
+    <interval begin="0.00" end="30.00" id="S03_L1" flow="1200.0" occupancy="10.0" speed="25.0"/>
+    <interval begin="0.00" end="30.00" id="S04_L1" flow="1200.0" occupancy="10.0" speed="25.0"/>
+    <interval begin="30.00" end="60.00" id="S03_L1" flow="900.0" occupancy="40.0" speed="12.0"/>
+    <interval begin="30.00" end="60.00" id="S04_L1" flow="300.0" occupancy="4.0" speed="28.0"/>
+    <interval begin="60.00" end="90.00" id="S03_L1" flow="800.0" occupancy="45.0" speed="10.0"/>
+    <interval begin="60.00" end="90.00" id="S04_L1" flow="250.0" occupancy="3.0" speed="28.0"/>
+</detector>
+"""
+    (raw_dir / "vn_bad_high_acc2_e1_output.xml").write_text(inc_xml, encoding="utf-8")
+    (raw_dir / "vn_bad_high_acc2_incident_metadata.json").write_text(
+        json.dumps(
+            {
+                "scenario_id": "vn_bad_high_acc2",
+                "incident_id": "INC_001",
+                "incident_type": "accident_2lanes",
+                "position_m": 2250.0,
+                "start_t": 60,
+                "end_t": 90,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    # Scenario 2: baseline no-incident with a 2-tick compression wave on P00 (S00 & S01 both spike >= 18%)
+    wave_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<detector>
+    <interval begin="0.00" end="30.00" id="S00_L1" flow="1200.0" occupancy="10.0" speed="25.0"/>
+    <interval begin="0.00" end="30.00" id="S01_L1" flow="1200.0" occupancy="10.0" speed="25.0"/>
+    <interval begin="30.00" end="60.00" id="S00_L1" flow="1100.0" occupancy="24.0" speed="18.0"/>
+    <interval begin="30.00" end="60.00" id="S01_L1" flow="1100.0" occupancy="22.0" speed="19.0"/>
+    <interval begin="60.00" end="90.00" id="S00_L1" flow="1100.0" occupancy="26.0" speed="17.0"/>
+    <interval begin="60.00" end="90.00" id="S01_L1" flow="1100.0" occupancy="25.0" speed="18.0"/>
+</detector>
+"""
+    (raw_dir / "vn_bad_high_none_e1_output.xml").write_text(wave_xml, encoding="utf-8")
+    (raw_dir / "vn_bad_high_none_incident_metadata.json").write_text(
+        json.dumps(
+            {
+                "scenario_id": "vn_bad_high_none",
+                "incident_id": "",
+                "incident_type": "none",
+                "position_m": None,
+                "start_t": -1,
+                "end_t": -1,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    pairs = discover_sumo_handoff_pairs(raw_dir)
+    assert [sc for sc, _, _ in pairs] == ["vn_bad_high_acc2", "vn_bad_high_none"]
+
+    outputs = process_sumo_batch(
+        raw_dir=raw_dir,
+        output_dir=out_dir,
+        noise_levels=("low", "medium", "high"),
+        smooth_method="median_ema",
+        seed=42,
+    )
+    assert set(outputs.keys()) == {
+        "sensor_data",
+        "ground_truth",
+        "sensor_data_noisy_low",
+        "sensor_data_noisy_medium",
+        "sensor_data_noisy_high",
+        "sensor_data_smoothed_low",
+        "sensor_data_smoothed_medium",
+        "sensor_data_smoothed_high",
+    }
+
+    clean_df = pd.read_csv(outputs["sensor_data"])
+    gt_df = pd.read_csv(outputs["ground_truth"], keep_default_na=False)
+    validate_sensor_data(clean_df)
+    validate_ground_truth(gt_df)
+
+    # Verify incident rows
+    inc_rows = gt_df[gt_df["is_incident"] == 1]
+    assert set(inc_rows["scenario_id"]) == {"vn_bad_high_acc2"}
+    assert set(inc_rows["pair_id"]) == {"P03"}
+    assert set(inc_rows["timestamp"]) == {60, 90}
+
+    # Verify compression wave was automatically flagged on baseline P00 during [60, 90]
+    wave_rows = gt_df[gt_df["is_compression_wave"] == 1]
+    assert set(wave_rows["scenario_id"]) == {"vn_bad_high_none"}
+    assert set(wave_rows["pair_id"]) == {"P00"}
+    assert set(wave_rows["timestamp"]) == {60, 90}
+
+    # Verify CLI entrypoint runs cleanly
+    cli_out = tmp_path / "cli_out"
+    exit_code = batch_processor_main(
+        ["--raw-dir", str(raw_dir), "--out-dir", str(cli_out), "--noise-levels", "high"]
+    )
+    assert exit_code == 0
+    assert (cli_out / "sensor_data.csv").is_file()
+    assert (cli_out / "ground_truth.csv").is_file()
+    assert (cli_out / "sensor_data_noisy_high.csv").is_file()
+
+    # Verify missing metadata raises FileNotFoundError
+    orphan_dir = tmp_path / "orphan"
+    orphan_dir.mkdir()
+    (orphan_dir / "sc_only_e1_output.xml").write_text(inc_xml, encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match="metadata"):
+        discover_sumo_handoff_pairs(orphan_dir)
+
+    # Verify wave detection ignores active incident windows
+    waves_direct = detect_compression_wave_events(clean_df, incident_events=[])
+    assert len(waves_direct) == 1
+    assert waves_direct[0]["pair_id"] == "P00"

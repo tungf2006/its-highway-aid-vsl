@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
-import xml.etree.ElementTree as ET
 
 import numpy as np
 import pandas as pd
@@ -69,7 +69,7 @@ def parse_e1_xml(xml_path: Path | str, scenario_id: str) -> pd.DataFrame:
         grouped[(timestamp, station_id)][bucket].append((flow, speed_ms, occupancy))
 
     records: list[dict[str, object]] = []
-    for (timestamp, station_id) in sorted(grouped.keys()):
+    for timestamp, station_id in sorted(grouped.keys()):
         buckets = grouped[(timestamp, station_id)]
         main_entries = buckets["main"]
         emg_entries = buckets["emergency"]
@@ -77,9 +77,7 @@ def parse_e1_xml(xml_path: Path | str, scenario_id: str) -> pd.DataFrame:
         emergency_flow = float(sum(entry[0] for entry in emg_entries))
         main_flow = float(sum(entry[0] for entry in main_entries))
         main_occ = (
-            float(np.clip(np.mean([entry[2] for entry in main_entries]), 0.0, 100.0))
-            if main_entries
-            else 0.0
+            float(np.clip(np.mean([entry[2] for entry in main_entries]), 0.0, 100.0)) if main_entries else 0.0
         )
 
         valid_speed_entries = [(f, s) for f, s, _occ in main_entries if s >= 0.0]

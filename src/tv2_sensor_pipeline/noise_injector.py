@@ -55,9 +55,7 @@ def inject_sensor_noise(
     validated against Data Contract v1.0.
     """
     if level not in NOISE_PROFILES:
-        raise ValueError(
-            f"Unknown noise level: {level!r}. Expected one of {sorted(NOISE_PROFILES)}"
-        )
+        raise ValueError(f"Unknown noise level: {level!r}. Expected one of {sorted(NOISE_PROFILES)}")
 
     validate_sensor_data(sensor_df)
     profile = NOISE_PROFILES[level]
@@ -113,6 +111,67 @@ def inject_sensor_noise(
 
     out_df = (
         pd.concat(processed_groups, ignore_index=True)
+        .sort_values("_orig_order", kind="mergesort")
+        .drop(columns=["_orig_order"])
+        .reset_index(drop=True)
+    )
+    out_df = out_df[SENSOR_COLUMNS]
+    validate_sensor_data(out_df)
+    return out_df
+
+
+SMOOTH_METHODS: tuple[str, ...] = ("median", "ema", "median_ema")
+
+
+def smooth_sensor_data(
+    sensor_df: pd.DataFrame,
+    method: str = "median",
+    window: int = 3,
+    alpha: float = 0.4,
+) -> pd.DataFrame:
+    """Apply causal per-station smoothing to suppress loop spikes and Gaussian jitter.
+
+    Supported methods:
+    - ``"median"``: causal rolling median (eliminates isolated transient spikes).
+    - ``"ema"``: causal exponential moving average (dampens Gaussian noise).
+    - ``"median_ema"``: causal median filter followed by EMA.
+
+    Filtering is strictly isolated within each ``(scenario_id, station_id)`` time series
+    sorted by ``timestamp`` so values never bleed across stations or leak from future ticks.
+    """
+    if method not in SMOOTH_METHODS:
+        raise ValueError(f"Unknown smooth method: {method!r}. Expected one of {list(SMOOTH_METHODS)}")
+    if not isinstance(window, int) or isinstance(window, bool) or window < 1:
+        raise ValueError(f"window must be an integer >= 1, got {window!r}")
+    if not np.isfinite(alpha) or alpha <= 0.0 or alpha > 1.0:
+        raise ValueError(f"alpha must be in (0.0, 1.0], got {alpha!r}")
+
+    validate_sensor_data(sensor_df)
+
+    work = sensor_df[SENSOR_COLUMNS].copy()
+    work["_orig_order"] = np.arange(len(work), dtype=np.int64)
+
+    smoothed_groups: list[pd.DataFrame] = []
+    for _group_key, grp in work.groupby(["scenario_id", "station_id"], sort=True):
+        grp_sorted = grp.sort_values("timestamp", kind="mergesort").copy()
+
+        for col in _NOISY_VALUE_COLS:
+            series = grp_sorted[col].astype(float)
+            if method in ("median", "median_ema"):
+                series = series.rolling(window=window, min_periods=1).median()
+            if method in ("ema", "median_ema"):
+                series = series.ewm(alpha=float(alpha), adjust=False).mean()
+            grp_sorted[col] = series
+
+        grp_sorted["flow_vph"] = grp_sorted["flow_vph"].clip(lower=0.0)
+        grp_sorted["emergency_lane_flow_vph"] = grp_sorted["emergency_lane_flow_vph"].clip(lower=0.0)
+        grp_sorted["speed_kmh"] = grp_sorted["speed_kmh"].clip(lower=0.0, upper=MAX_SPEED_KMH)
+        grp_sorted["occupancy_pct"] = grp_sorted["occupancy_pct"].clip(lower=0.0, upper=100.0)
+
+        smoothed_groups.append(grp_sorted)
+
+    out_df = (
+        pd.concat(smoothed_groups, ignore_index=True)
         .sort_values("_orig_order", kind="mergesort")
         .drop(columns=["_orig_order"])
         .reset_index(drop=True)

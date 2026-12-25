@@ -76,7 +76,7 @@
         </mxCell>
 
         <!-- TV 5 EVALUATION & DASHBOARD -->
-        <mxCell id="17" value="TV 5: EVALUATION &amp;&#xa;TMC DASHBOARD&#xa;&#xa;metrics.py:&#xa;• DR (cấp sự cố)&#xa;• FAR (cấp chu kỳ)&#xa;• MTTD, PI, ROC-AUC&#xa;• VSL Delay / HB / Queue&#xa;&#xa;Streamlit app.py (4 Tabs):&#xa;• Tab 1: Bản đồ 5 km &amp; VSL&#xa;• Tab 2: Benchmark AID (5 model)&#xa;• Tab 3: Hiệu quả VSL&#xa;• Tab 4: Kiểm chứng Video CCTV&#xa;  (lọc theo clip + Advisory VSL)" style="rounded=1;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2.4;fontColor=#7c2d12;fontSize=12;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="1">
+        <mxCell id="17" value="TV 5: EVALUATION &amp;&#xa;TMC DASHBOARD&#xa;&#xa;Analytics Suite (Phase 4A):&#xa;• metrics.py (DR/FAR/MTTD/PI,&#xa;  ROC/PR, CI, McNemar, FD,&#xa;  VSL Safety 3 chiều)&#xa;• calibration.py (ECE/MCE/Brier)&#xa;• drift.py (PSI/KS VN &amp; S2R)&#xa;• error_analysis.py (Taxonomy)&#xa;• manifest.py + run_history.py&#xa;&#xa;UI Modular (Phase 4B/4C):&#xa;• styles.py + ui_components.py&#xa;• charts/ subpackage (4 modules)&#xa;• Tab 1: Bản đồ 5 km, Replay &amp; FD&#xa;• Tab 2: Benchmark, XAI &amp; Lỗi&#xa;• Tab 3: VSL Filter &amp; An toàn&#xa;• Tab 4: CCTV &amp; Domain Shift&#xa;• Presentation Mode + Tech Lead&#xa;&#xa;Ops &amp; Defense (Phase 4C–4E):&#xa;• scripts/tv5_cli.py&#xa;• Dockerfile multi-stage &amp; CI&#xa;• build_tv5_report_docx.py" style="rounded=1;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2.4;fontColor=#7c2d12;fontSize=11;fontStyle=1;fontFamily=Inter;html=1;whiteSpace=wrap;convertToSvg=1;" vertex="1" parent="1">
           <mxGeometry x="1310" y="250" width="280" height="660" as="geometry" />
         </mxCell>
 

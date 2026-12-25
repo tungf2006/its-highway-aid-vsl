@@ -138,8 +138,7 @@ def test_config_constants_match_yaml() -> None:
     assert STATION_IDS == [f"S{i:02d}" for i in range(11)]
 
     expected_positions = {
-        f"S{i:02d}": sensors_cfg["start_m"] + i * sensors_cfg["spacing_m"]
-        for i in range(11)
+        f"S{i:02d}": sensors_cfg["start_m"] + i * sensors_cfg["spacing_m"] for i in range(11)
     }
     assert STATION_POSITIONS_M == expected_positions
     assert STATION_POSITIONS_M["S00"] == 500
@@ -147,9 +146,7 @@ def test_config_constants_match_yaml() -> None:
 
     assert len(PAIR_IDS) == 10
     assert PAIR_IDS == [f"P{i:02d}" for i in range(10)]
-    assert STATION_PAIRS == [
-        (f"P{i:02d}", f"S{i:02d}", f"S{i + 1:02d}") for i in range(10)
-    ]
+    assert STATION_PAIRS == [(f"P{i:02d}", f"S{i:02d}", f"S{i + 1:02d}") for i in range(10)]
 
     # Explicit path override works and missing path raises FileNotFoundError
     assert load_config(CONFIG_PATH) == cfg

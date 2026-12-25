@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections import deque
 import json
+from collections import deque
 from pathlib import Path
 from typing import Any
 
@@ -252,9 +252,7 @@ class California8Detector(BaseIncidentDetector):
         self.t4: float = float(cfg["T4"] if t4 is None else t4)
         self.t5: float = float(cfg["T5"] if t5 is None else t5)
         self.persistence_steps: int = int(
-            cfg.get("persistence_steps", 2)
-            if persistence_steps is None
-            else persistence_steps
+            cfg.get("persistence_steps", 2) if persistence_steps is None else persistence_steps
         )
         self.suppression_steps: int = int(
             cfg["suppression_steps"] if suppression_steps is None else suppression_steps

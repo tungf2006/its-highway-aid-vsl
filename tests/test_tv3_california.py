@@ -210,10 +210,7 @@ def test_california_family_on_mock_datasets_wave_reduction() -> None:
         assert metrics["ROC_AUC"] is not None
         assert metrics["ROC_AUC"] > 0.85, f"{det.name} ROC_AUC too low: {metrics}"
 
-    assert (
-        metrics_by_name["cal_8"]["wave_false_alarms"]
-        < metrics_by_name["cal_orig"]["wave_false_alarms"]
-    ), (
+    assert metrics_by_name["cal_8"]["wave_false_alarms"] < metrics_by_name["cal_orig"]["wave_false_alarms"], (
         f"Expected cal_8 wave_false_alarms ({metrics_by_name['cal_8']['wave_false_alarms']}) "
         f"< cal_orig ({metrics_by_name['cal_orig']['wave_false_alarms']})"
     )

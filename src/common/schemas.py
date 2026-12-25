@@ -62,9 +62,7 @@ VALID_PAIR_IDS: frozenset[str] = frozenset(PAIR_IDS)
 PAIR_STATION_MAP: dict[str, tuple[str, str]] = {
     pair_id: (up_s, down_s) for pair_id, up_s, down_s in STATION_PAIRS
 }
-VALID_INCIDENT_TYPES: frozenset[str] = frozenset(
-    {"none", "breakdown_1lane", "accident_2lanes"}
-)
+VALID_INCIDENT_TYPES: frozenset[str] = frozenset({"none", "breakdown_1lane", "accident_2lanes"})
 MAX_SPEED_KMH: float = 130.0
 
 
@@ -90,9 +88,7 @@ def _check_required_structure(
         raise ValueError(f"{table_name}: NaN/null values found in required columns: {null_cols}")
 
     if df.duplicated(subset=list(pk_columns)).any():
-        raise ValueError(
-            f"{table_name}: duplicate composite primary key rows on {list(pk_columns)}"
-        )
+        raise ValueError(f"{table_name}: duplicate composite primary key rows on {list(pk_columns)}")
 
 
 def _check_numeric_finite(df: pd.DataFrame, cols: Sequence[str], table_name: str) -> None:
@@ -134,7 +130,9 @@ def _check_int_domain(
         raise ValueError(f"{table_name}: column '{col}' must contain integer values")
     invalid = set(arr.astype(int).tolist()) - allowed
     if invalid:
-        raise ValueError(f"{table_name}: invalid values in '{col}': {sorted(invalid)}; allowed={sorted(allowed)}")
+        raise ValueError(
+            f"{table_name}: invalid values in '{col}': {sorted(invalid)}; allowed={sorted(allowed)}"
+        )
 
 
 def validate_sensor_data(df: pd.DataFrame) -> None:
@@ -217,9 +215,7 @@ def validate_ground_truth(df: pd.DataFrame) -> None:
     inc_mask = df["is_incident"] == 1
     if inc_mask.any():
         inc_rows = df.loc[inc_mask]
-        missing_id = inc_rows["incident_id"].isna() | (
-            inc_rows["incident_id"].astype(str).str.strip() == ""
-        )
+        missing_id = inc_rows["incident_id"].isna() | (inc_rows["incident_id"].astype(str).str.strip() == "")
         if missing_id.any():
             raise ValueError(f"{table}: rows with is_incident == 1 must have non-empty incident_id")
         if (inc_rows["incident_type"] == "none").any():

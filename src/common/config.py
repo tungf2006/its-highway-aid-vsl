@@ -40,11 +40,9 @@ SPEED_LIMIT_KMH: float = float(_HIGHWAY_CFG["speed_limit_kmh"])
 
 STATION_IDS: list[str] = [f"S{idx:02d}" for idx in range(NUM_STATIONS)]
 STATION_POSITIONS_M: dict[str, int] = {
-    station_id: SENSOR_START_M + idx * SENSOR_SPACING_M
-    for idx, station_id in enumerate(STATION_IDS)
+    station_id: SENSOR_START_M + idx * SENSOR_SPACING_M for idx, station_id in enumerate(STATION_IDS)
 }
 STATION_PAIRS: list[tuple[str, str, str]] = [
-    (f"P{idx:02d}", STATION_IDS[idx], STATION_IDS[idx + 1])
-    for idx in range(NUM_STATIONS - 1)
+    (f"P{idx:02d}", STATION_IDS[idx], STATION_IDS[idx + 1]) for idx in range(NUM_STATIONS - 1)
 ]
 PAIR_IDS: list[str] = [pair_id for pair_id, _up, _down in STATION_PAIRS]

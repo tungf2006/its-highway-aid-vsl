@@ -17,14 +17,27 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: "pip"
 
       - name: Install dependencies (excluding SUMO binary)
         run: |
           python -m pip install --upgrade pip
-          pip install numpy pandas pyyaml scikit-learn joblib pytest plotly "streamlit>=1.68.0"
+          pip install -r requirements-dev.txt
 
-      - name: Run full Data Contract & unit test suite
-        run: pytest -v
+      - name: Lint with ruff
+        run: ruff check src scripts tests streamlit_app.py
 
-      - name: Smoke-test offline pipeline demo
-        run: python scripts/run_pipeline_demo.py
+      - name: Check formatting with ruff
+        run: ruff format --check src scripts tests streamlit_app.py
+
+      - name: Type-check with mypy
+        run: mypy src scripts streamlit_app.py
+
+      - name: Run full Data Contract, AppTest UI & unit test suite with coverage
+        run: pytest -v --cov=src --cov-report=term-missing --cov-fail-under=85
+
+      - name: Smoke-test offline pipeline demo & strict evaluation manifest
+        run: |
+          python scripts/run_pipeline_demo.py
+          python scripts/run_full_evaluation.py --strict-all-models
+          python -c "import json, pathlib; m = json.loads(pathlib.Path('data/outputs/experiment_manifest.json').read_text(encoding='utf-8')); assert m['schema_version'] == '1.0' and m['contract_validation']['passed'] is True; print('Manifest OK:', m['data_source']['label'], m['git']['short_sha'])"

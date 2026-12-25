@@ -9,10 +9,9 @@ from pathlib import Path
 from typing import Any
 
 from src.common.config import SAMPLING_INTERVAL_S, load_config
+from src.tv1_simulation.network_builder import ensure_sumo_home, resolve_sumo_binary
 
-VALID_INCIDENT_EVENT_TYPES: frozenset[str] = frozenset(
-    {"breakdown_1lane", "accident_2lanes"}
-)
+VALID_INCIDENT_EVENT_TYPES: frozenset[str] = frozenset({"breakdown_1lane", "accident_2lanes"})
 VALID_MAIN_LANES: frozenset[int] = frozenset({1, 2, 3})
 
 
@@ -30,9 +29,7 @@ def position_to_edge_offset(position_m: float) -> tuple[str, float]:
     spacing_m = float(sensors_cfg["spacing_m"])
 
     if not (start_m <= pos < end_m):
-        raise ValueError(
-            f"position_m={pos} is outside the study corridor [{start_m}, {end_m})."
-        )
+        raise ValueError(f"position_m={pos} is outside the study corridor [{start_m}, {end_m}).")
 
     seg_idx = int(pos // spacing_m)
     local_offset = float(pos % spacing_m)
@@ -106,7 +103,7 @@ def _load_traci(traci_module: Any | None) -> Any:
     if traci_module is not None:
         return traci_module
     try:
-        import traci  # type: ignore[import-not-found]
+        import traci
     except ImportError as exc:
         raise RuntimeError(
             "SUMO/TraCI is unavailable. Install Eclipse SUMO and the 'traci' Python package "
@@ -123,6 +120,9 @@ def run_sumo_incident_scenario(
     traci_module: Any | None = None,
     scenario_id: str | None = None,
     output_prefix: str | None = None,
+    behavior: str | None = None,
+    demand_level: str | None = None,
+    random_seed: int | None = None,
 ) -> Path:
     """Run a SUMO scenario via TraCI, optionally injecting stopped obstacle vehicles during [start_t, end_t]."""
     if event is not None and not isinstance(event, IncidentEvent):
@@ -151,7 +151,16 @@ def run_sumo_incident_scenario(
 
     traci = _load_traci(traci_module)
     sumo_binary = "sumo-gui" if use_gui else "sumo"
-    sumo_cmd = [sumo_binary, "-c", str(cfg_path)]
+    sumocfg_arg = str(cfg_path)
+    if traci_module is None:
+        ensure_sumo_home()
+        sumo_binary = resolve_sumo_binary(sumo_binary)
+        try:
+            rel_cfg = cfg_path.resolve().relative_to(Path.cwd().resolve())
+            sumocfg_arg = str(rel_cfg)
+        except ValueError:
+            pass
+    sumo_cmd = [sumo_binary, "-c", sumocfg_arg]
     if output_prefix:
         sumo_cmd.extend(["--output-prefix", output_prefix])
 
@@ -181,11 +190,7 @@ def run_sumo_incident_scenario(
                     obstacle_ids.append(veh_id)
 
             if event is not None and step == event.end_t and obstacle_ids:
-                active_ids = (
-                    set(traci.vehicle.getIDList())
-                    if hasattr(traci.vehicle, "getIDList")
-                    else None
-                )
+                active_ids = set(traci.vehicle.getIDList()) if hasattr(traci.vehicle, "getIDList") else None
                 for veh_id in obstacle_ids:
                     if active_ids is None or veh_id in active_ids:
                         traci.vehicle.remove(veh_id)
@@ -217,6 +222,9 @@ def run_sumo_incident_scenario(
         "start_t": event.start_t if event is not None else -1,
         "end_t": event.end_t if event is not None else -1,
         "output_prefix": output_prefix,
+        "behavior": behavior,
+        "demand_level": demand_level,
+        "random_seed": int(sim_cfg["random_seed"]) if random_seed is None else int(random_seed),
         "sumocfg_path": str(cfg_path),
     }
     out_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")

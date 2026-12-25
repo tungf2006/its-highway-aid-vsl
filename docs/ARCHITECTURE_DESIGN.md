@@ -1,7 +1,7 @@
 # Tài Liệu Thiết Kế Kiến Trúc & Logic Hệ Thống (System Architecture & Design)
 
 > **Đề tài:** Phát hiện sự cố (so sánh California cải tiến và MLP) và điều tiết tốc độ VSL trên cao tốc: Từ mô phỏng SUMO đến kiểm chứng video thực tế  
-> **Nhóm thực hiện:** Nhóm **Thanh Tùng** — **Tech Lead:** Phan Thanh Tùng  
+> **Nhóm thực hiện:** Nhóm **Thanh Tùng** — **Tech Lead:** Phan Thanh Tùng (`@tungf2006`, TV 5) | **Thành viên:** Lê Như Hoàng (`@HoangLN714`, TV 1), Trần Quốc Phong (`@tranquocphong113`, TV 2), Dương Nguyễn Trung Kiên (`@trungkien09072006`, TV 3), Phạm Minh Sơn (`@minhson152`, TV 4)  
 > **Bộ file chỉnh sửa trực tiếp (`.drawio`):** Nằm trong thư mục [`docs/diagrams/`](diagrams/) — mở bằng [app.diagrams.net](https://app.diagrams.net) hoặc VS Code Draw.io Extension để chỉnh tay và xuất ảnh PNG/SVG độ phân giải cao chèn báo cáo Word.
 
 ---
@@ -55,7 +55,7 @@ flowchart LR
         csv_s2r[("outputs/sim_to_real/\npredictions_video_*.csv\nadvisory_vsl_video.csv")]
     end
 
-    tv5["TV 5: Evaluation & TMC Dashboard\nmetrics.py (DR, FAR, MTTD, PI, ROC)\nStreamlit app.py (4 Tabs + Replay + CCTV)"]
+    tv5["TV 5: Evaluation & TMC Dashboard\nmetrics.py (DR, FAR, MTTD, PI, ROC/PR, CI, McNemar)\ncalibration.py + drift.py + error_analysis.py\nmanifest.py + run_history.py + tv5_cli.py\nStreamlit app.py (4 Tabs + Replay + Presentation)"]
 
     cfg --> tv1
     cfg --> tv2
@@ -308,7 +308,22 @@ classDiagram
         <<module: src.tv5_eval_dashboard.metrics>>
         +compute_aid_metrics(gt_df, pred_df) dict
         +compute_roc_data(gt_df, pred_df) tuple
+        +compute_pr_data(gt_df, pred_df) tuple
+        +compute_aid_bootstrap_ci(gt_df, pred_df) dict
+        +compute_mcnemar_test(gt_df, pred_a, pred_b) dict
         +compute_vsl_kpi_summary(vsl_df) dict
+        +compute_vsl_safety_metrics(vsl_df) dict
+        +compute_fundamental_diagram_stats(sensor_df) dict
+    }
+
+    class TV5AnalyticsSuite {
+        <<package: src.tv5_eval_dashboard>>
+        +calibration.py (ECE, MCE, Brier, threshold opt)
+        +drift.py (PSI, KS-test vn/Sim-to-Real)
+        +error_analysis.py (Failure Case Taxonomy)
+        +manifest.py + run_history.py (SHA-256 & diff)
+        +charts/ subpackage + styles.py + ui_components.py
+        +scripts/tv5_cli.py + build_tv5_report_docx.py
     }
 
     BaseIncidentDetector <|-- CaliforniaOriginalDetector

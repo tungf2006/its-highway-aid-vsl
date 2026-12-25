@@ -111,9 +111,7 @@ def build_ground_truth(
             start_t = int(event["start_t"])
             end_t = int(event["end_t"])
             if start_t > end_t:
-                raise ValueError(
-                    f"Wave event has start_t ({start_t}) > end_t ({end_t})"
-                )
+                raise ValueError(f"Wave event has start_t ({start_t}) > end_t ({end_t})")
 
             mask = (
                 (gt_df["scenario_id"] == scenario_id)
