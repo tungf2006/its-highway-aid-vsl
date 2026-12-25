@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +11,12 @@ import pytest
 
 from src.common.config import PAIR_IDS, STATION_POSITIONS_M
 from src.common.schemas import validate_ground_truth, validate_sensor_data
+from src.tv2_sensor_pipeline.batch_processor import (
+    detect_compression_wave_events,
+    discover_sumo_handoff_pairs,
+    main as batch_processor_main,
+    process_sumo_batch,
+)
 from src.tv2_sensor_pipeline.ground_truth import build_ground_truth, locate_pair_for_position
 from src.tv2_sensor_pipeline.noise_injector import (
     NOISE_PROFILES,
@@ -479,3 +486,122 @@ def test_parser_and_ground_truth_edge_cases(tmp_path: Path) -> None:
             incident_events=[],
             wave_events=[{"scenario_id": "sc_edge", "start_t": 30, "end_t": 30}],
         )
+
+
+def test_process_sumo_batch_handles_incident_and_compression_wave_baseline(tmp_path: Path) -> None:
+    """Verifies end-to-end TV 1 handoff XML+JSON -> validated sensor_data, 3 noise levels & ground_truth."""
+    raw_dir = tmp_path / "handoff"
+    out_dir = tmp_path / "processed"
+    raw_dir.mkdir()
+
+    # Scenario 1: incident at position 2250m (P03) during [60, 90]
+    inc_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<detector>
+    <interval begin="0.00" end="30.00" id="S03_L1" flow="1200.0" occupancy="10.0" speed="25.0"/>
+    <interval begin="0.00" end="30.00" id="S04_L1" flow="1200.0" occupancy="10.0" speed="25.0"/>
+    <interval begin="30.00" end="60.00" id="S03_L1" flow="900.0" occupancy="40.0" speed="12.0"/>
+    <interval begin="30.00" end="60.00" id="S04_L1" flow="300.0" occupancy="4.0" speed="28.0"/>
+    <interval begin="60.00" end="90.00" id="S03_L1" flow="800.0" occupancy="45.0" speed="10.0"/>
+    <interval begin="60.00" end="90.00" id="S04_L1" flow="250.0" occupancy="3.0" speed="28.0"/>
+</detector>
+"""
+    (raw_dir / "vn_bad_high_acc2_e1_output.xml").write_text(inc_xml, encoding="utf-8")
+    (raw_dir / "vn_bad_high_acc2_incident_metadata.json").write_text(
+        json.dumps(
+            {
+                "scenario_id": "vn_bad_high_acc2",
+                "incident_id": "INC_001",
+                "incident_type": "accident_2lanes",
+                "position_m": 2250.0,
+                "start_t": 60,
+                "end_t": 90,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    # Scenario 2: baseline no-incident with a 2-tick compression wave on P00 (S00 & S01 both spike >= 18%)
+    wave_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<detector>
+    <interval begin="0.00" end="30.00" id="S00_L1" flow="1200.0" occupancy="10.0" speed="25.0"/>
+    <interval begin="0.00" end="30.00" id="S01_L1" flow="1200.0" occupancy="10.0" speed="25.0"/>
+    <interval begin="30.00" end="60.00" id="S00_L1" flow="1100.0" occupancy="24.0" speed="18.0"/>
+    <interval begin="30.00" end="60.00" id="S01_L1" flow="1100.0" occupancy="22.0" speed="19.0"/>
+    <interval begin="60.00" end="90.00" id="S00_L1" flow="1100.0" occupancy="26.0" speed="17.0"/>
+    <interval begin="60.00" end="90.00" id="S01_L1" flow="1100.0" occupancy="25.0" speed="18.0"/>
+</detector>
+"""
+    (raw_dir / "vn_bad_high_none_e1_output.xml").write_text(wave_xml, encoding="utf-8")
+    (raw_dir / "vn_bad_high_none_incident_metadata.json").write_text(
+        json.dumps(
+            {
+                "scenario_id": "vn_bad_high_none",
+                "incident_id": "",
+                "incident_type": "none",
+                "position_m": None,
+                "start_t": -1,
+                "end_t": -1,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    pairs = discover_sumo_handoff_pairs(raw_dir)
+    assert [sc for sc, _, _ in pairs] == ["vn_bad_high_acc2", "vn_bad_high_none"]
+
+    outputs = process_sumo_batch(
+        raw_dir=raw_dir,
+        output_dir=out_dir,
+        noise_levels=("low", "medium", "high"),
+        smooth_method="median_ema",
+        seed=42,
+    )
+    assert set(outputs.keys()) == {
+        "sensor_data",
+        "ground_truth",
+        "sensor_data_noisy_low",
+        "sensor_data_noisy_medium",
+        "sensor_data_noisy_high",
+        "sensor_data_smoothed_low",
+        "sensor_data_smoothed_medium",
+        "sensor_data_smoothed_high",
+    }
+
+    clean_df = pd.read_csv(outputs["sensor_data"])
+    gt_df = pd.read_csv(outputs["ground_truth"], keep_default_na=False)
+    validate_sensor_data(clean_df)
+    validate_ground_truth(gt_df)
+
+    # Verify incident rows
+    inc_rows = gt_df[gt_df["is_incident"] == 1]
+    assert set(inc_rows["scenario_id"]) == {"vn_bad_high_acc2"}
+    assert set(inc_rows["pair_id"]) == {"P03"}
+    assert set(inc_rows["timestamp"]) == {60, 90}
+
+    # Verify compression wave was automatically flagged on baseline P00 during [60, 90]
+    wave_rows = gt_df[gt_df["is_compression_wave"] == 1]
+    assert set(wave_rows["scenario_id"]) == {"vn_bad_high_none"}
+    assert set(wave_rows["pair_id"]) == {"P00"}
+    assert set(wave_rows["timestamp"]) == {60, 90}
+
+    # Verify CLI entrypoint runs cleanly
+    cli_out = tmp_path / "cli_out"
+    exit_code = batch_processor_main(
+        ["--raw-dir", str(raw_dir), "--out-dir", str(cli_out), "--noise-levels", "high"]
+    )
+    assert exit_code == 0
+    assert (cli_out / "sensor_data.csv").is_file()
+    assert (cli_out / "ground_truth.csv").is_file()
+    assert (cli_out / "sensor_data_noisy_high.csv").is_file()
+
+    # Verify missing metadata raises FileNotFoundError
+    orphan_dir = tmp_path / "orphan"
+    orphan_dir.mkdir()
+    (orphan_dir / "sc_only_e1_output.xml").write_text(inc_xml, encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match="metadata"):
+        discover_sumo_handoff_pairs(orphan_dir)
+
+    # Verify wave detection ignores active incident windows
+    waves_direct = detect_compression_wave_events(clean_df, incident_events=[])
+    assert len(waves_direct) == 1
+    assert waves_direct[0]["pair_id"] == "P00"
