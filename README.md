@@ -6,7 +6,8 @@
 > **Đề tài:** Phát hiện sự cố (so sánh California cải tiến và MLP) và điều tiết tốc độ VSL trên cao tốc: Từ mô phỏng SUMO đến kiểm chứng video thực tế.
 >
 > **Học phần:** Chuyên đề Hệ thống Giao thông Thông minh (ITS — `124007`, UTH)  
-> **Nhóm thực hiện:** Nhóm **Thanh Tùng** (5 thành viên) — **Tech Lead / Nhóm trưởng:** Phan Thanh Tùng (`066206004656` — phụ trách TV 5)
+> **Nhóm thực hiện:** Nhóm **Thanh Tùng** (5 thành viên) — **Tech Lead / Nhóm trưởng:** Phan Thanh Tùng (`066206004656` — phụ trách TV 5)  
+> **📌 Theo dõi tiến độ & việc cần làm ngay (cập nhật 23/12/2026):** Xem [`docs/TEAM_PROGRESS.md`](docs/TEAM_PROGRESS.md) *(lộ trình 4 tuần nén: hoàn thiện nội bộ **`18/01/2027`**, đệm **`19/01/2027`**)*
 
 ---
 
@@ -44,14 +45,14 @@ Hệ thống được thiết kế theo kiến trúc **Vertical Slicing (5 modul
 
 ## 3. Phân Công 5 Thành Viên (Nhóm Thanh Tùng)
 
-| Vai trò | Nhánh Git | Thư mục sở hữu | Nhiệm vụ chính |
-| :--- | :--- | :--- | :--- |
-| **Leader — Phan Thanh Tùng (`066206004656`)** | `main`, `dev` + `feat/tv5-eval-dashboard` | `src/common/`, `configs/`, `docs/`, CI + `src/tv5_eval_dashboard/` | Quản trị Git/PR, chốt Data Contract, review code, tích hợp hệ thống & trực tiếp phụ trách **TV 5** |
-| **TV 1 (SUMO & Incident Gen)** | `feat/tv1-sumo-sim` | `src/tv1_simulation/` | Dựng mạng 6 km (5 km chính, 12 đoạn 500 m), compile `.net.xml`, profile hành vi VN, script TraCI sinh 12+ kịch bản sự cố & baseline |
-| **TV 2 (Sensor Pipeline)** | `feat/tv2-sensor-pipeline` | `src/tv2_sensor_pipeline/` | Parse E1 XML → CSV 30s, chèn nhiễu cảm biến, sinh `ground_truth.csv` & trích xuất **Virtual Loop CCTV** từ video thật |
-| **TV 3 (California AID)** | `feat/tv3-california-aid` | `src/tv3_california/` | Cài đặt California Gốc, #7 (khử báo giả), #8 (chống sóng nén) + Grid Search tối ưu `(T1..T5)` & xuất `cal8_params.json` |
-| **TV 4 (ML + VSL Control)** | `feat/tv4-ml-vsl` | `src/tv4_ml_vsl/` | Feature Engineering + RF/MLP đối chứng (`mlp_model.joblib`); ghép **Closed-loop TraCI VSL (`100→80→60 km/h`)** & đo KPI |
-| **TV 5 (Eval & TMC Dashboard) — Phan Thanh Tùng (`066206004656`)** | `feat/tv5-eval-dashboard` | `src/tv5_eval_dashboard/` | Tính `DR, FAR, MTTD, PI, ROC/AUC` + dựng Streamlit TMC Dashboard 4 tab (Bản đồ 5 km, Benchmark, VSL & Sim-to-Real CCTV) |
+| Vai trò | Phụ trách (MSSV · GitHub) | Nhánh Git | Thư mục sở hữu | Nhiệm vụ chính |
+| :--- | :--- | :--- | :--- | :--- |
+| **Leader — Phan Thanh Tùng** | `066206004656` · `@tungf2006` | `main`, `dev` + `feat/tv5-eval-dashboard` | `src/common/`, `configs/`, `docs/`, CI + `src/tv5_eval_dashboard/` | Quản trị Git/PR, chốt Data Contract, review code, tích hợp hệ thống & trực tiếp phụ trách **TV 5** |
+| **TV 1 (SUMO & Incident Gen)** | **Lê Như Hoàng** (`066206005759` · `@HoangLN714`) | `feat/tv1-sumo-sim` | `src/tv1_simulation/` | Dựng mạng 6 km (5 km chính, 12 đoạn 500 m), compile `.net.xml`, profile hành vi VN, script TraCI sinh 12+ kịch bản sự cố & baseline |
+| **TV 2 (Sensor Pipeline)** | **Trần Quốc Phong** (`075206006144` · `@tranquocphong113`) | `feat/tv2-sensor-pipeline` | `src/tv2_sensor_pipeline/` | Parse E1 XML → CSV 30s, chèn nhiễu cảm biến, sinh `ground_truth.csv` & trích xuất **Virtual Loop CCTV** từ video thật |
+| **TV 3 (California AID)** | **Dương Nguyễn Trung Kiên** (`079206002256` · `@trungkien09072006`) | `feat/tv3-california-aid` | `src/tv3_california/` | Cài đặt California Gốc, #7 (khử báo giả), #8 (chống sóng nén) + Grid Search tối ưu `(T1..T5)` & xuất `cal8_params.json` |
+| **TV 4 (ML + VSL Control)** | **Phạm Minh Sơn** (`064206003269` · `@minhson152`) | `feat/tv4-ml-vsl` | `src/tv4_ml_vsl/` | Feature Engineering + RF/MLP đối chứng (`mlp_model.joblib`); ghép **Closed-loop TraCI VSL (`100→80→60 km/h`)** & đo KPI |
+| **TV 5 (Eval & TMC Dashboard)** | **Phan Thanh Tùng** (`066206004656` · `@tungf2006`) | `feat/tv5-eval-dashboard` | `src/tv5_eval_dashboard/` | Tính `DR, FAR, MTTD, PI, ROC/AUC` + dựng Streamlit TMC Dashboard 4 tab (Bản đồ 5 km, Benchmark, VSL & Sim-to-Real CCTV) |
 
 > Xem chi tiết lịch họp Kick-off, tiêu chuẩn hoàn thành (DoD) từng tuần và checklist Day-1 tại [`docs/TEAM_CHARTER_AND_KICKOFF.md`](docs/TEAM_CHARTER_AND_KICKOFF.md).
 
@@ -106,9 +107,11 @@ Lệnh `run_full_evaluation.py` luôn xuất kèm **`data/outputs/experiment_man
 
 ## 5. Tài Liệu Bắt Buộc Đọc Trước Khi Code
 
-1. [`docs/MEMBER_GUIDE.md`](docs/MEMBER_GUIDE.md) — **Sổ tay "cầm tay chỉ việc" từng bước cho TV 1 → TV 5** (cài đặt, lệnh chạy mẫu từng module, Sim-to-Real CCTV & FAQ xử lý lỗi).
-2. [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) — **Bản kế hoạch tổng hợp ngắn gọn** (phân công 5 TV, lộ trình 10 tuần / 5 Sprint & quy tắc nhóm).
-3. [`docs/TEAM_CHARTER_AND_KICKOFF.md`](docs/TEAM_CHARTER_AND_KICKOFF.md) — Sổ tay Leader, Agenda Kick-off, lộ trình 10 tuần & ma trận RACI chi tiết.
-4. [`docs/ARCHITECTURE_DESIGN.md`](docs/ARCHITECTURE_DESIGN.md) — Thiết kế hệ thống & bộ 6 sơ đồ (Architecture, ERD, Class, Sequence, State Machine, Use Case + file `.drawio`).
-5. [`docs/DATA_CONTRACT.md`](docs/DATA_CONTRACT.md) — Schema 4 bảng CSV & Interface Python dùng chung.
-6. [`CONTRIBUTING.md`](CONTRIBUTING.md) — Luật nhánh Git, quy ước Commit & quy trình Pull Request.
+1. [`docs/TEAM_PROGRESS.md`](docs/TEAM_PROGRESS.md) — **Bảng tiến độ tổng hợp TV 1 → TV 5** (đã làm, đang làm, cần làm ngay, deadline cứng & lưu ý kỹ thuật từng người).
+2. [`docs/MEMBER_GUIDE.md`](docs/MEMBER_GUIDE.md) — **Sổ tay "cầm tay chỉ việc" từng bước cho TV 1 → TV 5** (cài đặt, lệnh chạy mẫu từng module, Sim-to-Real CCTV & FAQ xử lý lỗi).
+3. [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) — **Bản kế hoạch tổng hợp ngắn gọn** (phân công 5 TV, lộ trình 4 tuần nén / hạn nội bộ **18/01/2027**, đệm 19/01 trước hạn 20/01/2027).
+4. [`docs/TEAM_CHARTER_AND_KICKOFF.md`](docs/TEAM_CHARTER_AND_KICKOFF.md) — Sổ tay Leader, Agenda Kick-off, bảng deadline cứng 23/12 → 19/01/2027 & ma trận RACI chi tiết.
+5. [`docs/VIDEO_CATALOG.md`](docs/VIDEO_CATALOG.md) — Danh mục clip CCTV mẫu & 5 link sự cố cao tốc thực tế cho luồng Sim-to-Real.
+6. [`docs/ARCHITECTURE_DESIGN.md`](docs/ARCHITECTURE_DESIGN.md) — Thiết kế hệ thống & bộ 6 sơ đồ (Architecture, ERD, Class, Sequence, State Machine, Use Case + file `.drawio`).
+7. [`docs/DATA_CONTRACT.md`](docs/DATA_CONTRACT.md) — Schema 4 bảng CSV & Interface Python dùng chung.
+8. [`CONTRIBUTING.md`](CONTRIBUTING.md) — Luật nhánh Git, quy ước Commit & quy trình Pull Request.
