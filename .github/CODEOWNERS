@@ -15,5 +15,21 @@
 /Dockerfile                  @tungf2006
 /docker-compose.yml          @tungf2006
 
+# Module mô phỏng SUMO (TV 1 — Lê Như Hoàng)
+/src/tv1_simulation/         @HoangLN714 @tungf2006
+/tests/test_tv1_*.py         @HoangLN714 @tungf2006
+
+# Module tiền xử lý cảm biến & Virtual Loop CCTV (TV 2 — Trần Quốc Phong)
+/src/tv2_sensor_pipeline/    @tranquocphong113 @tungf2006
+/tests/test_tv2_*.py         @tranquocphong113 @tungf2006
+
+# Module thuật toán California AID (TV 3 — Dương Nguyễn Trung Kiên)
+/src/tv3_california/         @trungkien09072006 @tungf2006
+/tests/test_tv3_*.py         @trungkien09072006 @tungf2006
+
+# Module Học máy MLP/RF & Closed-loop VSL (TV 4 — Phạm Minh Sơn)
+/src/tv4_ml_vsl/             @minhson152 @tungf2006
+/tests/test_tv4_*.py         @minhson152 @tungf2006
+
 # Module đánh giá & TMC Dashboard (TV 5 — Phan Thanh Tùng)
 /src/tv5_eval_dashboard/     @tungf2006

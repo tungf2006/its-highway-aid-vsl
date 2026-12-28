@@ -8,11 +8,11 @@ Tài liệu này quy định chuẩn làm việc nhóm để **5 thành viên co
 
 - `main`: Nhánh **sản phẩm ổn định (Production / Demo)**. **Cấm push trực tiếp.** Chỉ Leader **Phan Thanh Tùng** merge từ `dev` vào cuối mỗi Sprint khi toàn bộ test xanh 100%.
 - `dev`: Nhánh **tích hợp chung (Integration)**. Mọi thành viên mở Pull Request (PR) từ nhánh tính năng vào `dev`.
-- `feat/tv1-sumo-sim`: Nhánh riêng của **TV 1**.
-- `feat/tv2-sensor-pipeline`: Nhánh riêng của **TV 2**.
-- `feat/tv3-california-aid`: Nhánh riêng của **TV 3**.
-- `feat/tv4-ml-vsl`: Nhánh riêng của **TV 4**.
-- `feat/tv5-eval-dashboard`: Nhánh riêng của **TV 5**.
+- `feat/tv1-sumo-sim`: Nhánh riêng của **TV 1 — Lê Như Hoàng** (`066206005759`, `@HoangLN714`).
+- `feat/tv2-sensor-pipeline`: Nhánh riêng của **TV 2 — Trần Quốc Phong** (`075206006144`, `@tranquocphong113`).
+- `feat/tv3-california-aid`: Nhánh riêng của **TV 3 — Dương Nguyễn Trung Kiên** (`079206002256`, `@trungkien09072006`).
+- `feat/tv4-ml-vsl`: Nhánh riêng của **TV 4 — Phạm Minh Sơn** (`064206003269`, `@minhson152`).
+- `feat/tv5-eval-dashboard`: Nhánh riêng của **TV 5 — Phan Thanh Tùng** (`066206004656`, `@tungf2006`, Leader).
 
 ### Quy tắc vàng chống xung đột
 1. **Đúng phạm vi thư mục:** Mỗi thành viên chỉ chỉnh sửa trong thư mục `src/tvX_*/` và thêm test trong `tests/test_tvX_*.py`.

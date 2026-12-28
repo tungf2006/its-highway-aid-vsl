@@ -1,7 +1,7 @@
 # Tài Liệu Thiết Kế Kiến Trúc & Logic Hệ Thống (System Architecture & Design)
 
 > **Đề tài:** Phát hiện sự cố (so sánh California cải tiến và MLP) và điều tiết tốc độ VSL trên cao tốc: Từ mô phỏng SUMO đến kiểm chứng video thực tế  
-> **Nhóm thực hiện:** Nhóm **Thanh Tùng** — **Tech Lead:** Phan Thanh Tùng  
+> **Nhóm thực hiện:** Nhóm **Thanh Tùng** — **Tech Lead:** Phan Thanh Tùng (`@tungf2006`, TV 5) | **Thành viên:** Lê Như Hoàng (`@HoangLN714`, TV 1), Trần Quốc Phong (`@tranquocphong113`, TV 2), Dương Nguyễn Trung Kiên (`@trungkien09072006`, TV 3), Phạm Minh Sơn (`@minhson152`, TV 4)  
 > **Bộ file chỉnh sửa trực tiếp (`.drawio`):** Nằm trong thư mục [`docs/diagrams/`](diagrams/) — mở bằng [app.diagrams.net](https://app.diagrams.net) hoặc VS Code Draw.io Extension để chỉnh tay và xuất ảnh PNG/SVG độ phân giải cao chèn báo cáo Word.
 
 ---

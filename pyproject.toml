@@ -9,7 +9,11 @@ description = "SUMO-based Highway Incident Detection (California + ML) & Variabl
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [
-    { name = "Phan Thanh Tung (Team Lead)" },
+    { name = "Phan Thanh Tung (Team Lead, TV5)" },
+    { name = "Le Nhu Hoang (TV1)" },
+    { name = "Tran Quoc Phong (TV2)" },
+    { name = "Duong Nguyen Trung Kien (TV3)" },
+    { name = "Pham Minh Son (TV4)" },
 ]
 
 [project.optional-dependencies]

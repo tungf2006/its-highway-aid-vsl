@@ -55,7 +55,7 @@ Sau đó lên GitHub mở **Pull Request (PR)** từ `feat/tvX-*` → `dev` và 
 
 ## Phần 1 — Hướng Dẫn Chi Tiết TV 1: SUMO & Incident Generator (`feat/tv1-sumo-sim`)
 
-- **Thư mục sở hữu:** `src/tv1_simulation/` và `tests/test_tv1_simulation.py`
+- **Phụ trách:** Lê Như Hoàng (`066206005759` · `@HoangLN714`) — **Thư mục sở hữu:** `src/tv1_simulation/` và `tests/test_tv1_simulation.py`
 - **Nhiệm vụ cốt lõi:** Dựng mạng cao tốc 6 km (`500 m` warm-up + `5000 m` chính + `500 m` exit, 3 làn chính + 1 làn khẩn cấp), hiệu chỉnh hành vi lái xe Việt Nam và sinh tối thiểu **12 kịch bản sự cố + kịch bản baseline sóng nén**.
 
 ### Bước 1: Cài Eclipse SUMO
@@ -127,7 +127,7 @@ run_sumo_incident_scenario(
 
 ## Phần 2 — Hướng Dẫn Chi Tiết TV 2: Sensor Pipeline & Virtual Loop CCTV (`feat/tv2-sensor-pipeline`)
 
-- **Thư mục sở hữu:** `src/tv2_sensor_pipeline/` và `tests/test_tv2_sensor_pipeline.py` (và mở rộng `tests/test_sim_to_real.py`)
+- **Phụ trách:** Trần Quốc Phong (`075206006144` · `@tranquocphong113`) — **Thư mục sở hữu:** `src/tv2_sensor_pipeline/` và `tests/test_tv2_sensor_pipeline.py` (và mở rộng `tests/test_sim_to_real.py`)
 - **Nhiệm vụ cốt lõi:** (A) Chuyển toàn bộ dữ liệu SUMO E1 XML thành `sensor_data.csv` & `ground_truth.csv` sạch lỗi (kèm 3 mức nhiễu); (B) Trích xuất dữ liệu vòng dò ảo từ **2–3 clip CCTV cao tốc thật** cho luồng Sim-to-Real.
 
 ### Luồng A — Xử lý dữ liệu SUMO E1 XML → CSV chuẩn Data Contract
@@ -174,7 +174,7 @@ run_sumo_incident_scenario(
 
 ## Phần 3 — Hướng Dẫn Chi Tiết TV 3: California AID & Tối Ưu Ngưỡng (`feat/tv3-california-aid`)
 
-- **Thư mục sở hữu:** `src/tv3_california/` và `tests/test_tv3_california.py`
+- **Phụ trách:** Dương Nguyễn Trung Kiên (`079206002256` · `@trungkien09072006`) — **Thư mục sở hữu:** `src/tv3_california/` và `tests/test_tv3_california.py`
 - **Nhiệm vụ cốt lõi:** Đánh giá công bằng **California Gốc (`cal_orig`)**, **California #7 (`cal_7`)** và **California #8 (`cal_8`)** trên dữ liệu SUMO thật của TV 2; chạy Grid Search tối ưu ngưỡng (tránh data leakage), phân tích độ nhạy theo 3 mức nhiễu & sóng nén, lưu `cal8_params.json`; **đồng thời hỗ trợ TV 2 tìm 2–3 clip CCTV và lập bảng mốc giây sự cố thật (Ground Truth clip)** cho luồng Sim-to-Real.
 
 ### Bước 1: Tách tập Train/Test theo `scenario_id` & chạy Grid Search
@@ -225,7 +225,7 @@ Làm tương tự cho `cal_orig` (`predictions_cal_orig.csv`) và `cal_7` (`pred
 
 ## Phần 4 — Hướng Dẫn Chi Tiết TV 4: Machine Learning & Closed-loop VSL (`feat/tv4-ml-vsl`)
 
-- **Thư mục sở hữu:** `src/tv4_ml_vsl/` và `tests/test_tv4_ml_vsl.py`
+- **Phụ trách:** Phạm Minh Sơn (`064206003269` · `@minhson152`) — **Thư mục sở hữu:** `src/tv4_ml_vsl/` và `tests/test_tv4_ml_vsl.py`
 - **Nhiệm vụ cốt lõi:** (A) Huấn luyện **MLP** (và **RF** tham khảo) đối chứng với California bằng **Leave-One-Scenario-Out (LOSO)**, lưu `mlp_model.joblib` (upload lên Drive `04_Trained_Models/`); (B) Chạy vòng lặp **Closed-loop TraCI VSL** trên SUMO so sánh `No-VSL` vs `VSL`.
 - **Yêu cầu cài đặt:** **TV 4 bắt buộc phải cài Eclipse SUMO** (làm giống Bước 1 của TV 1) để kết nối TraCI chạy Luồng B.
 
@@ -287,7 +287,7 @@ vsl_all.to_csv("data/outputs/vsl_comparison.csv", index=False)
 
 ## Phần 5 — Hướng Dẫn Chi Tiết TV 5: Evaluation, Sim-to-Real & TMC Dashboard (`feat/tv5-eval-dashboard`)
 
-- **Phụ trách:** Phan Thanh Tùng (`066206004656`) — **Thư mục sở hữu:** `src/tv5_eval_dashboard/` và `tests/test_tv5_*.py`
+- **Phụ trách:** Phan Thanh Tùng (`066206004656` · `@tungf2006`) — **Thư mục sở hữu:** `src/tv5_eval_dashboard/` và `tests/test_tv5_*.py`
 - **Nhiệm vụ cốt lõi:**
   1. Tổng hợp bảng `data/outputs/metrics_summary.csv` từ 5 file `predictions_*.csv` (`DR, FAR, MTTD, PI, ROC-AUC, wave_false_alarms`), bổ sung Confusion Matrix & phân tích tách riêng `vn_standard` vs `vn_bad`.
   2. Chạy đối chứng Sim-to-Real khi nhận đủ 3 file từ TV 2, TV 3, TV 4:
