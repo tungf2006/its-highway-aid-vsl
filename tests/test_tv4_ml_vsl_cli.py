@@ -88,9 +88,7 @@ def test_compute_feature_importance_rf_and_mlp() -> None:
     assert (rf_fi["method"] == "mdi").all()
 
     mlp_m = MLIncidentDetector(model_type="mlp", random_state=42).fit(sensor_df, gt_df)
-    mlp_fi = compute_feature_importance(
-        mlp_m, sensor_df, gt_df, random_state=42, n_repeats=2
-    )
+    mlp_fi = compute_feature_importance(mlp_m, sensor_df, gt_df, random_state=42, n_repeats=2)
     assert len(mlp_fi) == len(FEATURE_COLUMNS)
     assert (mlp_fi["method"] == "permutation").all()
 
