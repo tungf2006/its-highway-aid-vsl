@@ -26,7 +26,7 @@ def compute_feature_importance(
     n_repeats: int = 5,
 ) -> pd.DataFrame:
     """Compute feature importance for a fitted RF or MLP incident detector."""
-    estimator = getattr(detector, "_estimator", None)
+    estimator = getattr(detector, "_model", None)
     is_fitted = bool(getattr(detector, "_is_fitted", False))
     if not is_fitted or estimator is None:
         raise RuntimeError("Detector must be fitted before computing importance.")
