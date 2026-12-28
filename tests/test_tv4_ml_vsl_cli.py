@@ -54,15 +54,20 @@ def _build_synthetic_two_scenario_data() -> tuple[pd.DataFrame, pd.DataFrame]:
                         "is_noisy": 0,
                     }
                 )
-            for pair_id in pair_ids:
+            for pair_idx, pair_id in enumerate(pair_ids):
                 is_inc = int(is_inc_window and pair_id == "P04")
                 gt_rows.append(
                     {
                         "scenario_id": scenario_id,
                         "timestamp": ts,
                         "pair_id": pair_id,
+                        "upstream_station": f"S{pair_idx:02d}",
+                        "downstream_station": f"S{pair_idx + 1:02d}",
                         "is_incident": is_inc,
+                        "incident_id": f"{scenario_id}_inc" if is_inc else "none",
                         "incident_type": "accident_2lanes" if is_inc else "none",
+                        "incident_start_t": inc_start if is_inc else 0,
+                        "incident_end_t": inc_start + 60 if is_inc else 0,
                         "is_compression_wave": 0,
                     }
                 )
