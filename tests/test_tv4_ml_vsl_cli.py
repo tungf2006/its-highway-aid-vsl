@@ -46,10 +46,12 @@ def _build_synthetic_two_scenario_data() -> tuple[pd.DataFrame, pd.DataFrame]:
                         "scenario_id": scenario_id,
                         "timestamp": ts,
                         "station_id": station_id,
+                        "position_m": float((idx + 1) * 500),
                         "flow_vph": flow,
                         "speed_kmh": speed,
                         "occupancy_pct": occ,
                         "emergency_lane_flow_vph": emg_flow,
+                        "is_noisy": 0,
                     }
                 )
             for pair_id in pair_ids:
