@@ -10,7 +10,7 @@ from typing import Any
 
 import pandas as pd
 
-from src.common.config import PROCESSED_DATA_DIR, RAW_DATA_DIR, SAMPLING_INTERVAL_S, STATION_PAIRS
+from src.common.config import PROCESSED_DATA_DIR, RAW_DATA_DIR, STATION_PAIRS
 from src.common.schemas import validate_ground_truth, validate_sensor_data
 from src.tv2_sensor_pipeline.ground_truth import build_ground_truth, locate_pair_for_position
 from src.tv2_sensor_pipeline.noise_injector import (
@@ -78,14 +78,11 @@ def detect_compression_wave_events(
     """
     validate_sensor_data(sensor_df)
 
-    incident_windows: set[tuple[str, str, int]] = set()
+    incident_ranges: dict[tuple[str, str], list[tuple[int, int]]] = {}
     for ev in incident_events:
         sc_id = str(ev["scenario_id"])
         pair_id = str(ev["pair_id"]) if ev.get("pair_id") else locate_pair_for_position(ev["position_m"])
-        start_t = int(ev["start_t"])
-        end_t = int(ev["end_t"])
-        for ts in range(start_t, end_t + 1, SAMPLING_INTERVAL_S):
-            incident_windows.add((sc_id, pair_id, ts))
+        incident_ranges.setdefault((sc_id, pair_id), []).append((int(ev["start_t"]), int(ev["end_t"])))
 
     wave_events: list[dict[str, Any]] = []
     for scenario_id, sc_df in sensor_df.groupby("scenario_id", sort=True):
@@ -96,17 +93,23 @@ def detect_compression_wave_events(
             if up_st not in piv.columns or down_st not in piv.columns:
                 continue
 
+            pair_inc_ranges = incident_ranges.get((str(scenario_id), pair_id), [])
             active_run: list[int] = []
             for ts in timestamps:
-                occ_up = float(piv.at[ts, up_st])
-                occ_down = float(piv.at[ts, down_st])
-                is_inc = (str(scenario_id), pair_id, ts) in incident_windows
-                is_wave_tick = (
-                    not is_inc
-                    and occ_up >= occ_threshold_pct
-                    and occ_down >= occ_threshold_pct
-                    and abs(occ_up - occ_down) <= max_occ_diff_pct
-                )
+                raw_up = piv.at[ts, up_st]
+                raw_down = piv.at[ts, down_st]
+                if pd.isna(raw_up) or pd.isna(raw_down):
+                    is_wave_tick = False
+                else:
+                    occ_up = float(raw_up)
+                    occ_down = float(raw_down)
+                    is_inc = any(start_t <= ts <= end_t for start_t, end_t in pair_inc_ranges)
+                    is_wave_tick = (
+                        not is_inc
+                        and occ_up >= occ_threshold_pct
+                        and occ_down >= occ_threshold_pct
+                        and abs(occ_up - occ_down) <= max_occ_diff_pct
+                    )
                 if is_wave_tick:
                     active_run.append(ts)
                 else:

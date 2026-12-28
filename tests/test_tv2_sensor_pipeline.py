@@ -605,3 +605,46 @@ def test_process_sumo_batch_handles_incident_and_compression_wave_baseline(tmp_p
     waves_direct = detect_compression_wave_events(clean_df, incident_events=[])
     assert len(waves_direct) == 1
     assert waves_direct[0]["pair_id"] == "P00"
+
+
+def test_detect_compression_wave_handles_unaligned_incident_and_missing_station() -> None:
+    """Verifies start_t <= ts <= end_t range check and pd.isna guard for missing station ticks."""
+    rows: list[dict[str, object]] = []
+    # High occupancy on both S00 and S01 for ts in {30, 60, 90, 120, 150}, except S01 missing at ts=120
+    for ts in (30, 60, 90, 120, 150):
+        rows.append(
+            {
+                "scenario_id": "sc_edge_wave",
+                "timestamp": ts,
+                "station_id": "S00",
+                "position_m": STATION_POSITIONS_M["S00"],
+                "flow_vph": 2000.0,
+                "speed_kmh": 40.0,
+                "occupancy_pct": 25.0,
+                "emergency_lane_flow_vph": 0.0,
+                "is_noisy": 0,
+            }
+        )
+        if ts != 120:
+            rows.append(
+                {
+                    "scenario_id": "sc_edge_wave",
+                    "timestamp": ts,
+                    "station_id": "S01",
+                    "position_m": STATION_POSITIONS_M["S01"],
+                    "flow_vph": 2000.0,
+                    "speed_kmh": 40.0,
+                    "occupancy_pct": 24.0,
+                    "emergency_lane_flow_vph": 0.0,
+                    "is_noisy": 0,
+                }
+            )
+    sensor_df = pd.DataFrame(rows)
+
+    # Non-30s-aligned incident [45, 105] covers ts=60 and ts=90; ts=120 has NaN at S01 -> no >=2-step wave
+    unaligned_inc = [{"scenario_id": "sc_edge_wave", "pair_id": "P00", "start_t": 45, "end_t": 105}]
+    assert detect_compression_wave_events(sensor_df, incident_events=unaligned_inc) == []
+
+    # Without the incident, [30, 60, 90] forms one wave run broken cleanly at ts=120 (NaN)
+    waves = detect_compression_wave_events(sensor_df, incident_events=[])
+    assert waves == [{"scenario_id": "sc_edge_wave", "pair_id": "P00", "start_t": 30, "end_t": 90}]
